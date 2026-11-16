@@ -1,0 +1,11 @@
+.env
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/cache/*
+/storage/sessions/*
+/public/uploads/*
+!/public/uploads/.htaccess
+.idea/
+.vscode/
+*.log
+.git_ancien/

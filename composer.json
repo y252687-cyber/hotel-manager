@@ -1,0 +1,4 @@
+{
+    "name": "hotel-manager/app",
+    "autoload": { "psr-4": { "App\\": "app/" } }
+}
