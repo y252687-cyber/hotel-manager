@@ -18,21 +18,19 @@ $appUrl = \App\Core\Env::get('APP_URL');
         <script>document.addEventListener('DOMContentLoaded', () => showToast(<?= json_encode($error) ?>, 'error'));</script>
     <?php endif; ?>
 
-    <!-- STATISTIQUES -->
-    <div class="stay-stats" style="margin-bottom: 1.5rem;">
-        <div class="stat-chip" style="border-left: 3px solid var(--hm-primary);">
+    <div class="stay-stats" style="margin-bottom: 1.5rem; display: flex; gap: 1rem;">
+        <div class="stat-chip" style="border-left: 3px solid var(--hm-primary); padding: 0.5rem 1rem; background: #fff; border-radius: 8px; font-size: 0.9rem;">
             Séjours actifs <strong><?= $stats['active_stays'] ?></strong>
         </div>
-        <div class="stat-chip" style="border-left: 3px solid var(--hm-green);">
+        <div class="stat-chip" style="border-left: 3px solid var(--hm-green); padding: 0.5rem 1rem; background: #fff; border-radius: 8px; font-size: 0.9rem;">
             Arrivées du jour <strong><?= $stats['arrivals_today'] ?></strong>
         </div>
-        <div class="stat-chip" style="border-left: 3px solid var(--hm-orange);">
+        <div class="stat-chip" style="border-left: 3px solid var(--hm-orange); padding: 0.5rem 1rem; background: #fff; border-radius: 8px; font-size: 0.9rem;">
             Départs du jour <strong><?= $stats['departures_today'] ?></strong>
         </div>
     </div>
 
     <?php if (empty($stays)): ?>
-        <!-- ÉTAT VIDE -->
         <div class="empty-state" style="padding: 4rem 2rem; background: var(--hm-white); border-radius: 14px; border: 1px dashed var(--hm-border); text-align: center;">
             <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#CBD5E1" stroke-width="1.5" style="margin-bottom: 1rem;">
                 <path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"></path>
@@ -42,29 +40,37 @@ $appUrl = \App\Core\Env::get('APP_URL');
             <a href="<?= $appUrl ?>/stays/create" class="btn btn-primary">Enregistrer un séjour</a>
         </div>
     <?php else: ?>
-        <!-- CARTES DES SÉJOURS -->
-        <div class="rooms-grid" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));">
+        <div class="rooms-grid" style="grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));">
             <?php foreach ($stays as $s): 
+                $isPending = ($s['status'] === 'pending');
                 $minutesLeft = (int) ($s['minutes_left'] ?? 0);
+                $balance = (float) ($s['balance'] ?? 0);
+                $paid = (float) ($s['paid_amount'] ?? 0);
+                
                 $badgeClass = 'badge-available';
                 $badgeText = '';
                 
-                if ($s['type'] === 'day_pass') {
-                    if ($minutesLeft <= 0) {
-                        $badgeClass = 'badge-occupied'; $badgeText = "TEMPS ÉCOULÉ";
-                    } elseif ($minutesLeft <= 15) {
-                        $badgeClass = 'badge-cleaning'; $badgeText = "Bientôt fini";
-                    } else {
-                        $badgeText = $minutesLeft . " min";
-                    }
+                if ($isPending) {
+                    $badgeClass = 'badge-cleaning';
+                    $badgeText = "En attente de paiement";
                 } else {
-                    $badgeText = "Nuitée";
-                    if ($minutesLeft <= 0) {
-                        $badgeClass = 'badge-occupied'; $badgeText = "DÉPASSÉ";
+                    if ($s['type'] === 'day_pass') {
+                        if ($minutesLeft <= 0) {
+                            $badgeClass = 'badge-occupied'; $badgeText = "TEMPS ÉCOULÉ";
+                        } elseif ($minutesLeft <= 15) {
+                            $badgeClass = 'badge-cleaning'; $badgeText = "Bientôt fini";
+                        } else {
+                            $badgeText = $minutesLeft . " min restantes";
+                        }
+                    } else {
+                        $badgeText = "Nuitée en cours";
+                        if ($minutesLeft <= 0) {
+                            $badgeClass = 'badge-occupied'; $badgeText = "DÉPASSÉ";
+                        }
                     }
                 }
             ?>
-                <div class="room-card" style="border-left: 4px solid <?= $minutesLeft < 0 ? 'var(--hm-red)' : 'var(--hm-green)' ?>;">
+                <div class="room-card" style="border-left: 4px solid <?= $isPending ? 'var(--hm-orange)' : ($minutesLeft < 0 ? 'var(--hm-red)' : 'var(--hm-green)') ?>;">
                     <div class="room-card-header">
                         <strong class="room-number">Ch. <?= htmlspecialchars($s['room_number']) ?></strong>
                         <span class="room-status-badge <?= $badgeClass ?>"><?= $badgeText ?></span>
@@ -74,27 +80,46 @@ $appUrl = \App\Core\Env::get('APP_URL');
                             <?= $s['is_anonymous'] ? 'Client Anonyme' : htmlspecialchars($s['first_name'] . ' ' . $s['last_name']) ?>
                         </small>
                         <small>Arrivée : <?= date('d/m H:i', strtotime($s['check_in_at'])) ?></small>
-                        <small>Sortie : <?= date('d/m H:i', strtotime($s['planned_check_out'])) ?></small>
-                        <small style="font-weight: 700; color: var(--hm-green); margin-top: 0.5rem;">
-                            <?= number_format((float) $s['agreed_rate'], 0, ',', ' ') ?> FCFA
-                        </small>
+                        <small>Sortie prévue : <?= date('d/m H:i', strtotime($s['planned_check_out'])) ?></small>
                     </div>
-                    <div class="room-card-actions" style="display: flex; flex-direction: column; gap: 0.5rem;">
-                        <button type="button" class="btn btn-secondary" onclick="openExtendModal(<?= (int) $s['id'] ?>)" style="width: 100%;">+1 Heure</button>
-                        
-                        <div style="display: flex; gap: 0.5rem; width: 100%;">
-                            <a href="<?= $appUrl ?>/stays/<?= (int) $s['id'] ?>/pay" class="btn btn-primary" style="flex: 1; background: var(--hm-green);">Encaisser</a>
-                            <form method="POST" action="<?= $appUrl ?>/stays/<?= (int) $s['id'] ?>/checkout" style="flex: 1;" onsubmit="return confirm('Clôturer ce séjour ?');">
-                                <?= \App\Core\Csrf::field() ?>
-                                <button type="submit" class="btn" style="width: 100%; background: var(--hm-red); color: white;">Sortie</button>
-                            </form>
+                    
+                    <!-- Affichage du solde -->
+                    <div style="background: #f8fafc; padding: 0.75rem; border-radius: 8px; margin: 0 1rem 1rem;">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem;">
+                            <span style="color: var(--hm-text-muted);">Total :</span>
+                            <strong><?= number_format((float) $s['agreed_rate'], 0, ',', ' ') ?> F</strong>
                         </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem;">
+                            <span style="color: var(--hm-text-muted);">Payé :</span>
+                            <strong style="color: var(--hm-green);"><?= number_format($paid, 0, ',', ' ') ?> F</strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; border-top: 1px dashed var(--hm-border); padding-top: 0.25rem;">
+                            <span style="font-weight: 600;">Reste :</span>
+                            <strong style="color: <?= $balance > 0 ? 'var(--hm-red)' : 'var(--hm-green)' ?>;"><?= number_format($balance, 0, ',', ' ') ?> F</strong>
+                        </div>
+                    </div>
+                    
+                    <div class="room-card-actions" style="display: flex; flex-direction: column; gap: 0.5rem;">
+                        <?php if ($isPending): ?>
+                            <a href="<?= $appUrl ?>/stays/<?= (int) $s['id'] ?>/pay" class="btn btn-primary" style="width: 100%; background: var(--hm-orange);">Encaisser pour démarrer</a>
+                        <?php else: ?>
+                            <button type="button" class="btn btn-secondary" onclick="openExtendModal(<?= (int) $s['id'] ?>)" style="width: 100%;">+1 Heure</button>
+                            <div style="display: flex; gap: 0.5rem; width: 100%;">
+                                <?php if ($balance > 0): ?>
+                                    <a href="<?= $appUrl ?>/stays/<?= (int) $s['id'] ?>/pay" class="btn btn-primary" style="flex: 1; background: var(--hm-blue);">Encaisser extra</a>
+                                <?php endif; ?>
+                                <form method="POST" action="<?= $appUrl ?>/stays/<?= (int) $s['id'] ?>/checkout" style="flex: 1;" onsubmit="return confirm('Clôturer ce séjour ?');">
+                                    <?= \App\Core\Csrf::field() ?>
+                                    <button type="submit" class="btn" style="width: 100%; background: var(--hm-red); color: white;">Sortie</button>
+                                </form>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </div>
             <?php endforeach; ?>
         </div>
         
-        <!-- MODALE DE PROLONGATION -->
+        <!-- Modale de prolongation -->
         <div id="extendModal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.5); z-index:2000; align-items:center; justify-content:center;">
             <div style="background:white; padding:2rem; border-radius:14px; max-width:400px; width:90%;">
                 <h3 style="margin-bottom:1rem;">Prolonger le séjour</h3>
@@ -130,7 +155,6 @@ $appUrl = \App\Core\Env::get('APP_URL');
     <?php endif; ?>
 
 <?php elseif ($action === 'create'): ?>
-    <!-- FORMULAIRE DE CRÉATION (inchangé) -->
     <div class="page-header">
         <div><h1>Nouveau Séjour</h1></div>
         <a href="<?= $appUrl ?>/stays" class="btn btn-secondary">Retour</a>
@@ -149,14 +173,22 @@ $appUrl = \App\Core\Env::get('APP_URL');
                 </select>
             </div>
             <div class="form-group" id="anonymousGroup">
-                <label><input type="checkbox" name="is_anonymous" value="1"> Passage Anonyme</label>
+                <label><input type="checkbox" name="is_anonymous" value="1" checked> Passage Anonyme</label>
             </div>
-            <div class="form-group" id="clientGroup">
-                <label>Client existant</label>
+            <div class="form-group" id="clientGroup" style="display: none;">
+                <label style="display: flex; justify-content: space-between; align-items: center;">
+                    Client existant *
+                    <button type="button" class="btn btn-secondary" onclick="openClientModal()" style="font-size: 0.75rem; padding: 0.2rem 0.5rem; margin-left: 10px;">
+                        + Nouveau client
+                    </button>
+                </label>
                 <select name="client_id" id="clientSelect">
                     <option value="">— Choisir un client —</option>
                     <?php foreach ($clients as $c): ?>
-                        <option value="<?= (int) $c['id'] ?>"><?= htmlspecialchars($c['first_name'] . ' ' . $c['last_name']) ?></option>
+                        <option value="<?= (int) $c['id'] ?>">
+                            <?= htmlspecialchars($c['first_name'] . ' ' . $c['last_name']) ?>
+                            <?= !empty($c['phone']) ? ' — ' . htmlspecialchars($c['phone']) : '' ?>
+                        </option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -165,7 +197,7 @@ $appUrl = \App\Core\Env::get('APP_URL');
                 <select name="room_id" id="roomSelect" required>
                     <option value="">— Choisir une chambre —</option>
                     <?php foreach ($rooms as $r): ?>
-                        <option value="<?= (int) $r['id'] ?>" data-hour="<?= $r['price_per_hour'] ?>" data-night="<?= $r['price_per_night'] ?>">
+                        <option value="<?= (int) $r['id'] ?>" data-hour="<?= $r['base_rate'] ?? $r['price_per_hour'] ?? 0 ?>" data-night="<?= $r['base_rate'] ?? $r['price_per_night'] ?? 0 ?>">
                             <?= htmlspecialchars($r['number']) ?> - <?= htmlspecialchars($r['category_name']) ?>
                         </option>
                     <?php endforeach; ?>
@@ -183,9 +215,39 @@ $appUrl = \App\Core\Env::get('APP_URL');
             </div>
             <div class="form-actions">
                 <a href="<?= $appUrl ?>/stays" class="btn btn-secondary">Annuler</a>
-                <button type="submit" class="btn btn-primary">Enregistrer et Encaisser</button>
+                <button type="submit" class="btn btn-primary">Enregistrer le séjour</button>
             </div>
         </form>
+    </div>
+
+    <!-- Modale de création rapide de client -->
+    <div id="clientModal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.5); z-index:2000; align-items:center; justify-content:center;">
+        <div style="background:white; padding:2rem; border-radius:14px; max-width:500px; width:90%;">
+            <h3 style="margin-bottom:1rem;">Nouveau Client</h3>
+            <form id="quickClientForm">
+                <?= $csrfField ?>
+                <div class="form-group">
+                    <label>Prénom *</label>
+                    <input type="text" name="first_name" id="qc_first_name" required>
+                </div>
+                <div class="form-group">
+                    <label>Nom *</label>
+                    <input type="text" name="last_name" id="qc_last_name" required>
+                </div>
+                <div class="form-group">
+                    <label>Téléphone *</label>
+                    <input type="text" name="phone" id="qc_phone" required>
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" name="email" id="qc_email">
+                </div>
+                <div class="form-actions" style="margin-top:1.5rem; padding-top:1rem;">
+                    <button type="button" class="btn btn-secondary" onclick="closeClientModal()">Annuler</button>
+                    <button type="submit" class="btn btn-primary" id="qc_submit">Créer le client</button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <script>
@@ -218,6 +280,61 @@ $appUrl = \App\Core\Env::get('APP_URL');
             }
             roomSelect.addEventListener('change', updatePrice);
             durationHours.addEventListener('input', updatePrice);
+
+            // --- Gestion de la modale Client ---
+            window.openClientModal = function() {
+                document.getElementById('clientModal').style.display = 'flex';
+                document.getElementById('quickClientForm').reset();
+            };
+            window.closeClientModal = function() {
+                document.getElementById('clientModal').style.display = 'none';
+            };
+
+            document.getElementById('quickClientForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                const btn = document.getElementById('qc_submit');
+                btn.disabled = true;
+                btn.textContent = 'Création...';
+
+                const formData = new FormData(this);
+
+                fetch('<?= $appUrl ?>/clients', {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                .then(async (res) => {
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.error || 'Erreur lors de la création');
+                    
+                    const select = document.getElementById('clientSelect');
+                    const opt = document.createElement('option');
+                    opt.value = data.id;
+                    opt.text = data.name + (data.phone ? ' — ' + data.phone : '');
+                    select.add(opt);
+                    select.value = data.id;
+
+                    closeClientModal();
+                    if (typeof showToast === 'function') {
+                        showToast('Client créé avec succès !', 'success');
+                    } else {
+                        alert('Client créé avec succès !');
+                    }
+                })
+                .catch(err => {
+                    if (typeof showToast === 'function') {
+                        showToast(err.message, 'error');
+                    } else {
+                        alert(err.message);
+                    }
+                })
+                .finally(() => {
+                    btn.disabled = false;
+                    btn.textContent = 'Créer le client';
+                });
+            });
         });
     </script>
 <?php endif; ?>

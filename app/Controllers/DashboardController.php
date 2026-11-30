@@ -64,7 +64,7 @@ class DashboardController extends Controller
         $stmt->execute([':hid' => $hotelId]);
         $upcomingReservations = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
-        // 6. Dernières transactions (avec libellé français)
+        // 6. Dernières transactions
         $stmt = $pdo->prepare("
             SELECT p.*, r.number AS room_number
             FROM payments p
@@ -76,7 +76,6 @@ class DashboardController extends Controller
         $stmt->execute([':hid' => $hotelId]);
         $rawPayments = $stmt->fetchAll(\PDO::FETCH_ASSOC);
         
-        // Traduction des moyens de paiement
         $recentPayments = array_map(function($p) {
             $methods = [
                 'cash' => 'Espèces',
@@ -89,6 +88,17 @@ class DashboardController extends Controller
             return $p;
         }, $rawPayments);
 
+        // 7. Derniers reçus (Ajout pour le Dashboard)
+        $stmt = $pdo->prepare("
+            SELECT r.*, u.first_name, u.last_name 
+            FROM receipts r
+            JOIN users u ON u.id = r.issued_by
+            WHERE r.hotel_id = :hid 
+            ORDER BY r.issued_at DESC LIMIT 5
+        ");
+        $stmt->execute([':hid' => $hotelId]);
+        $recentReceipts = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
         View::renderWithLayout('dashboard/index', 'app', [
             'todayRevenue'         => $todayRevenue,
             'totalRooms'           => (int) ($roomStats['total'] ?? 0),
@@ -98,6 +108,7 @@ class DashboardController extends Controller
             'activeStays'          => $activeStays,
             'upcomingReservations' => $upcomingReservations,
             'recentPayments'       => $recentPayments,
+            'recentReceipts'       => $recentReceipts, // Nouvelle variable
         ]);
     }
 }

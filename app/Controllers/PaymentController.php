@@ -10,6 +10,7 @@ use App\Core\Auth;
 use App\Core\Env;
 use App\Core\Database;
 use App\Models\Stay;
+use PDO;
 
 if (file_exists(BASE_PATH . '/app/Libraries/dompdf/autoload.inc.php')) {
     require_once BASE_PATH . '/app/Libraries/dompdf/autoload.inc.php';
@@ -24,6 +25,11 @@ class PaymentController extends Controller
         $stay = Stay::find($stayId, Auth::hotelId());
         if (!$stay) {
             Session::flash('error', 'Séjour introuvable.');
+            $this->redirect(Env::get('APP_URL') . '/stays');
+        }
+        
+        if ($stay['status'] === 'closed') {
+            Session::flash('error', 'Ce séjour est déjà clôturé.');
             $this->redirect(Env::get('APP_URL') . '/stays');
         }
 
@@ -45,40 +51,109 @@ class PaymentController extends Controller
             $this->redirect(Env::get('APP_URL') . '/stays');
         }
 
+        if ($stay['status'] === 'closed') {
+            Session::flash('error', 'Action impossible : séjour clôturé.');
+            $this->redirect(Env::get('APP_URL') . '/stays');
+        }
+
         $method = $r->post('method', 'cash');
-        $amount = (float) $r->post('amount', $stay['agreed_rate']);
+        $amount = (float) $r->post('amount', 0);
+        $action = $r->post('action', 'print');
+
+        if ($amount <= 0) {
+            Session::flash('error', 'Le montant doit être supérieur à 0.');
+            $this->redirect(Env::get('APP_URL') . '/stays/' . $stayId . '/pay');
+        }
 
         $pdo = Database::getInstance();
         
-        $stmt = $pdo->prepare("
-            INSERT INTO payments (hotel_id, stay_id, amount, method, paid_at, received_by)
-            VALUES (:hid, :stay, :amount, :method, NOW(), :user)
-        ");
-        $stmt->execute([
-            ':hid'    => Auth::hotelId(),
-            ':stay'   => $stayId,
-            ':amount' => $amount,
-            ':method' => $method,
-            ':user'   => Auth::id(),
-        ]);
-        
-        $paymentId = (int) $pdo->lastInsertId();
+        try {
+            $pdo->beginTransaction();
 
-        $receiptNumber = 'REC-' . date('Ymd') . '-' . str_pad((string) $paymentId, 4, '0', STR_PAD_LEFT);
-        $stmt = $pdo->prepare("
-            INSERT INTO receipts (hotel_id, payment_id, number, issued_at, issued_by, total_amount, printed_format)
-            VALUES (:hid, :pay, :num, NOW(), :user, :amount, '80mm')
-        ");
-        $stmt->execute([
-            ':hid'    => Auth::hotelId(),
-            ':pay'    => $paymentId,
-            ':num'    => $receiptNumber,
-            ':user'   => Auth::id(),
-            ':amount' => $amount,
-        ]);
-        $receiptId = (int) $pdo->lastInsertId();
+            $currentPaid = (float) $stay['paid_amount'];
+            $totalRate = (float) $stay['agreed_rate'];
+            $newBalance = $totalRate - ($currentPaid + $amount);
 
-        $this->redirect(Env::get('APP_URL') . '/receipts/' . $receiptId . '/print');
+            if ($newBalance < 0) {
+                throw new \Exception("Le montant dépasse le solde restant. Solde actuel : " . ($totalRate - $currentPaid) . " FCFA.");
+            }
+
+            // 1. Enregistrer le paiement (bindValue pour sécurité)
+            $stmt = $pdo->prepare("INSERT INTO payments (hotel_id, stay_id, amount, method, paid_at, received_by) VALUES (:hid, :stay_id, :amount, :method, NOW(), :user_id)");
+            $stmt->bindValue(':hid', Auth::hotelId(), PDO::PARAM_INT);
+            $stmt->bindValue(':stay_id', $stayId, PDO::PARAM_INT);
+            $stmt->bindValue(':amount', $amount);
+            $stmt->bindValue(':method', $method, PDO::PARAM_STR);
+            $stmt->bindValue(':user_id', Auth::id(), PDO::PARAM_INT);
+            $stmt->execute();
+            
+            $paymentId = (int) $pdo->lastInsertId();
+
+            // 2. Démarrer le chrono SI c'est le premier paiement
+            $plannedCheckOut = $stay['planned_check_out'];
+            
+            if ($stay['status'] === 'pending') {
+                $originalStart = strtotime($stay['check_in_at']);
+                $originalEnd = strtotime($stay['planned_check_out']);
+                $durationSeconds = $originalEnd - $originalStart;
+                $plannedCheckOut = date('Y-m-d H:i:s', time() + $durationSeconds);
+            }
+
+            // 3. Mettre à jour le séjour (bindValue pour éviter le doublon :amount)
+            $stmt = $pdo->prepare("
+                UPDATE stays 
+                SET check_in_at = NOW(), 
+                    planned_check_out = :planned_out, 
+                    status = 'active',
+                    paid_amount = paid_amount + :amount_paid,
+                    balance = balance - :amount_balance
+                WHERE id = :stay_id AND hotel_id = :hid
+            ");
+            $stmt->bindValue(':planned_out', $plannedCheckOut, PDO::PARAM_STR);
+            $stmt->bindValue(':amount_paid', $amount);
+            $stmt->bindValue(':amount_balance', $amount);
+            $stmt->bindValue(':stay_id', $stayId, PDO::PARAM_INT);
+            $stmt->bindValue(':hid', Auth::hotelId(), PDO::PARAM_INT);
+            $stmt->execute();
+
+            // 4. Mettre la chambre en occupée (seulement au 1er paiement)
+            if ($stay['status'] === 'pending') {
+                $stmt = $pdo->prepare("UPDATE rooms SET status = 'occupied' WHERE id = :room_id AND hotel_id = :hid");
+                $stmt->bindValue(':room_id', $stay['room_id'], PDO::PARAM_INT);
+                $stmt->bindValue(':hid', Auth::hotelId(), PDO::PARAM_INT);
+                $stmt->execute();
+            }
+
+            // 5. Créer le reçu
+            $receiptNumber = 'REC-' . date('Ymd') . '-' . str_pad((string) $paymentId, 4, '0', STR_PAD_LEFT);
+            $stmt = $pdo->prepare("
+                INSERT INTO receipts (hotel_id, payment_id, number, issued_at, issued_by, total_amount, printed_format)
+                VALUES (:hid, :payment_id, :num, NOW(), :user_id, :amount, '80mm')
+            ");
+            $stmt->bindValue(':hid', Auth::hotelId(), PDO::PARAM_INT);
+            $stmt->bindValue(':payment_id', $paymentId, PDO::PARAM_INT);
+            $stmt->bindValue(':num', $receiptNumber, PDO::PARAM_STR);
+            $stmt->bindValue(':user_id', Auth::id(), PDO::PARAM_INT);
+            $stmt->bindValue(':amount', $amount);
+            $stmt->execute();
+            
+            $receiptId = (int) $pdo->lastInsertId();
+
+            $pdo->commit();
+
+            if ($action === 'archive') {
+                $msg = 'Paiement enregistré. Reste à payer : ' . number_format(max(0, $newBalance)) . ' FCFA.';
+                Session::flash('success', $msg);
+                $this->redirect(Env::get('APP_URL') . '/dashboard');
+            } else {
+                $this->redirect(Env::get('APP_URL') . '/receipts/' . $receiptId . '/print');
+            }
+
+        } catch (\Exception $e) {
+            $pdo->rollBack();
+            Session::flash('error', $e->getMessage());
+            $this->redirect(Env::get('APP_URL') . '/stays/' . $stayId . '/pay');
+        }
     }
 
     public function printReceipt(Request $r, int $receiptId): void
@@ -101,11 +176,13 @@ class PaymentController extends Controller
                 JOIN room_categories cat ON cat.id = rm.category_id
                 JOIN users u ON u.id = p.received_by
                 JOIN hotels h ON h.id = r.hotel_id
-                WHERE r.id = :id AND r.hotel_id = :hid LIMIT 1";
+                WHERE r.id = :receipt_id AND r.hotel_id = :hid LIMIT 1";
         
         $stmt = $pdo->prepare($sql);
-        $stmt->execute([':id' => $receiptId, ':hid' => Auth::hotelId()]);
-        $data = $stmt->fetch(\PDO::FETCH_ASSOC);
+        $stmt->bindValue(':receipt_id', $receiptId, PDO::PARAM_INT);
+        $stmt->bindValue(':hid', Auth::hotelId(), PDO::PARAM_INT);
+        $stmt->execute();
+        $data = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$data) {
             die("Reçu introuvable.");
@@ -124,30 +201,19 @@ class PaymentController extends Controller
             default => 'Autre'
         };
 
-        // HTML optimisé pour Dompdf (police fixe, largeur en %, pas de coupure)
         $html = "
         <html>
         <head>
             <meta charset='utf-8'>
             <style>
                 * { box-sizing: border-box; }
-                body { 
-                    font-family: 'Courier', monospace; 
-                    font-size: 9px; 
-                    width: 100%;
-                    margin: 0; 
-                    padding: 5px;
-                }
+                body { font-family: 'Courier', monospace; font-size: 9px; width: 100%; margin: 0; padding: 5px; }
                 .center { text-align: center; }
-                .right { text-align: right; }
                 .bold { font-weight: bold; }
                 .divider { border-top: 1px dashed #000; margin: 4px 0; }
                 .title { font-size: 13px; font-weight: bold; }
-                
                 table { width: 100%; border-collapse: collapse; }
                 td { padding: 1px 0; vertical-align: top; }
-                
-                /* Colonnes fixes pour éviter les coupures */
                 .col-label { width: 45%; }
                 .col-value { width: 55%; text-align: right; word-wrap: break-word; }
             </style>
@@ -158,17 +224,13 @@ class PaymentController extends Controller
                 <div>" . htmlspecialchars($data['hotel_address']) . "</div>
                 <div>Tél: " . htmlspecialchars($data['hotel_phone']) . "</div>
             </div>
-            
             <div class='divider'></div>
-            
             <table>
                 <tr><td class='bold col-label'>Reçu N°:</td><td class='col-value'>" . htmlspecialchars($data['number']) . "</td></tr>
                 <tr><td class='col-label'>Date:</td><td class='col-value'>" . $paidAt . "</td></tr>
                 <tr><td class='col-label'>Caissier(ère):</td><td class='col-value'>" . htmlspecialchars($receptionist) . "</td></tr>
             </table>
-            
             <div class='divider'></div>
-            
             <table>
                 <tr><td class='bold col-label'>Client:</td><td class='col-value'>" . htmlspecialchars($clientName) . "</td></tr>
                 <tr><td class='col-label'>Chambre:</td><td class='col-value'>" . htmlspecialchars($data['room_number']) . " (" . htmlspecialchars($data['category_name']) . ")</td></tr>
@@ -176,31 +238,21 @@ class PaymentController extends Controller
                 <tr><td class='col-label'>Entrée:</td><td class='col-value'>" . $checkIn . "</td></tr>
                 <tr><td class='col-label'>Sortie prévue:</td><td class='col-value'>" . $checkOut . "</td></tr>
             </table>
-            
             <div class='divider'></div>
-            
             <table>
                 <tr><td class='bold col-label' style='font-size: 11px;'>TOTAL:</td><td class='col-value bold' style='font-size: 11px;'>" . $amount . " FCFA</td></tr>
                 <tr><td class='col-label'>Mode:</td><td class='col-value'>" . $methodLabel . "</td></tr>
             </table>
-            
             <div class='divider'></div>
-            
-            <div class='center' style='margin-top: 8px;'>
-                Merci de votre visite !<br>
-                A bientôt.
-            </div>
+            <div class='center' style='margin-top: 8px;'>Merci de votre visite !<br>A bientôt.</div>
         </body>
         </html>
         ";
 
         $dompdf = new \Dompdf\Dompdf();
         $dompdf->loadHtml($html);
-        
-        // Format 80mm (environ 226.77 points)
         $dompdf->setPaper([0, 0, 226.77, 700], 'portrait');
         $dompdf->render();
-        
         $dompdf->stream("recu_" . $data['number'] . ".pdf", ["Attachment" => false]);
         exit;
     }

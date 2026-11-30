@@ -190,23 +190,59 @@ class AdminController extends Controller
         $this->redirect(Env::get('APP_URL') . '/admin/hotels');
     }
 
-    public function deleteHotel(Request $r, int $id): void
+       public function deleteHotel(Request $r, int $id): void
     {
         $this->checkAdmin();
         Csrf::check();
         $pdo = Database::getInstance();
 
+        // 1. On vérifie s'il y a des utilisateurs (comme avant)
         $check = $pdo->prepare("SELECT COUNT(*) FROM users WHERE hotel_id = :id");
         $check->execute([':id' => $id]);
         if ((int) $check->fetchColumn() > 0) {
-            Session::flash('error', 'Impossible de supprimer : des utilisateurs sont rattachés à cet hôtel.');
+            Session::flash('error', 'Impossible de supprimer : des utilisateurs sont rattachés à cet hôtel. Supprimez-les d\'abord.');
             $this->redirect(Env::get('APP_URL') . '/admin/hotels');
         }
 
-        $stmt = $pdo->prepare("DELETE FROM hotels WHERE id = :id");
-        $stmt->execute([':id' => $id]);
+        // 2. On supprime tout ce qui est rattaché à l'hôtel (dans le bon ordre pour éviter les erreurs)
+        try {
+            $pdo->beginTransaction();
 
-        Session::flash('success', 'Hôtel supprimé.');
+            // Supprimer les reçus (liés aux paiements)
+            $pdo->prepare("DELETE FROM receipts WHERE hotel_id = :id")->execute([':id' => $id]);
+            
+            // Supprimer les paiements
+            $pdo->prepare("DELETE FROM payments WHERE hotel_id = :id")->execute([':id' => $id]);
+            
+            // Supprimer les dépenses
+            $pdo->prepare("DELETE FROM expenses WHERE hotel_id = :id")->execute([':id' => $id]);
+            
+            // Supprimer les séjours (stays)
+            $pdo->prepare("DELETE FROM stays WHERE hotel_id = :id")->execute([':id' => $id]);
+            
+            // Supprimer les réservations
+            $pdo->prepare("DELETE FROM reservations WHERE hotel_id = :id")->execute([':id' => $id]);
+            
+            // Supprimer les clients
+            $pdo->prepare("DELETE FROM clients WHERE hotel_id = :id")->execute([':id' => $id]);
+            
+            // Supprimer les chambres
+            $pdo->prepare("DELETE FROM rooms WHERE hotel_id = :id")->execute([':id' => $id]);
+            
+            // Supprimer les catégories de chambres
+            $pdo->prepare("DELETE FROM room_categories WHERE hotel_id = :id")->execute([':id' => $id]);
+
+            // 3. Enfin, supprimer l'hôtel
+            $pdo->prepare("DELETE FROM hotels WHERE id = :id")->execute([':id' => $id]);
+
+            $pdo->commit();
+            Session::flash('success', 'Hôtel et toutes ses données ont été supprimés avec succès.');
+
+        } catch (\Exception $e) {
+            $pdo->rollBack();
+            Session::flash('error', 'Erreur lors de la suppression : ' . $e->getMessage());
+        }
+
         $this->redirect(Env::get('APP_URL') . '/admin/hotels');
     }
 

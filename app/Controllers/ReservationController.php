@@ -12,8 +12,21 @@ use App\Models\Reservation;
 use App\Models\Stay;
 
 class ReservationController extends Controller {
+    
+    // 🔒 SÉCURITÉ GLOBALE : On vérifie les droits au début de chaque méthode
+    private function checkAccess(): void {
+        if (!Auth::check()) {
+            $this->redirect(Env::get('APP_URL') . '/login');
+        }
+        if (!\App\Core\Permission::can('reservations.view')) {
+            Session::flash('error', 'Accès refusé : vous n\'avez pas le droit de gérer les réservations.');
+            $this->redirect(Env::get('APP_URL') . '/dashboard');
+        }
+    }
+
     public function index(Request $r): void {
-        if (!Auth::check()) $this->redirect(Env::get('APP_URL') . '/login');
+        $this->checkAccess();
+        
         $pdo = Database::getInstance();
         
         $stmt = $pdo->prepare("SELECT * FROM clients WHERE hotel_id = :hid AND is_anonymous = 0");
@@ -34,8 +47,9 @@ class ReservationController extends Controller {
     }
 
     public function store(Request $r): void {
-        if (!Auth::check()) $this->redirect(Env::get('APP_URL') . '/login');
+        $this->checkAccess();
         Csrf::check();
+        
         Reservation::create([
             'hotel_id' => Auth::hotelId(), 
             'client_id' => (int)$r->post('client_id'),
@@ -49,7 +63,7 @@ class ReservationController extends Controller {
     }
 
     public function checkin(Request $r, int $id): void {
-        if (!Auth::check()) $this->redirect(Env::get('APP_URL') . '/login');
+        $this->checkAccess();
         Csrf::check();
         
         $pdo = Database::getInstance();

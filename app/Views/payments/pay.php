@@ -3,6 +3,15 @@
 /** @var string $csrfField */
 /** @var string|null $error */
 $appUrl = \App\Core\Env::get('APP_URL');
+
+$total = (float) $stay['agreed_rate'];
+$paid = (float) ($stay['paid_amount'] ?? 0);
+$balance = (float) ($stay['balance'] ?? 0);
+
+// Sécurité : si le solde en base est faux (ex: 0 alors que non payé), on le recalcule
+if ($balance <= 0 && $paid < $total) {
+    $balance = $total - $paid;
+}
 ?>
 
 <div class="page-header">
@@ -15,13 +24,32 @@ $appUrl = \App\Core\Env::get('APP_URL');
 
 <?php if (!empty($error)): ?><div class="alert alert-danger"><?= htmlspecialchars($error) ?></div><?php endif; ?>
 
+<!-- Résumé du solde -->
+<div class="panel" style="max-width: 600px; margin-bottom: 1.5rem; padding: 1.5rem; background: #f8fafc; border-left: 4px solid var(--hm-primary);">
+    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+        <span style="color: var(--hm-text-muted);">Total dû :</span>
+        <strong><?= number_format($total, 0, ',', ' ') ?> FCFA</strong>
+    </div>
+    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+        <span style="color: var(--hm-text-muted);">Déjà payé :</span>
+        <strong style="color: var(--hm-green);"><?= number_format($paid, 0, ',', ' ') ?> FCFA</strong>
+    </div>
+    <div style="display: flex; justify-content: space-between; border-top: 1px dashed var(--hm-border); padding-top: 0.5rem; margin-top: 0.5rem;">
+        <span style="font-weight: 700;">Reste à payer :</span>
+        <strong style="color: <?= $balance > 0 ? 'var(--hm-red)' : 'var(--hm-green)' ?>; font-size: 1.1rem;">
+            <?= number_format($balance, 0, ',', ' ') ?> FCFA
+        </strong>
+    </div>
+</div>
+
 <div class="form-card" style="max-width: 600px;">
     <form method="POST" action="<?= $appUrl ?>/stays/<?= (int) $stay['id'] ?>/pay">
         <?= $csrfField ?>
         
         <div class="form-group">
-            <label>Montant à encaisser (FCFA) *</label>
-            <input type="number" name="amount" required value="<?= (float) $stay['agreed_rate'] ?>" style="font-size: 1.25rem; font-weight: bold;">
+            <label>Montant à encaisser maintenant (FCFA) *</label>
+           <input type="number" name="amount" required value="<?= $balance ?>" max="<?= max($balance, 1) ?>" min="1" style="font-size: 1.25rem; font-weight: bold;">
+            <small style="color: var(--hm-text-muted);">Vous pouvez saisir un montant partiel (ex: 10000 sur 25000).</small>
         </div>
 
         <div class="form-group">
@@ -34,11 +62,18 @@ $appUrl = \App\Core\Env::get('APP_URL');
             </select>
         </div>
 
-        <div class="form-actions" style="justify-content: space-between;">
+        <div class="form-actions" style="justify-content: space-between; margin-top: 2rem;">
             <a href="<?= $appUrl ?>/stays" class="btn btn-secondary">Annuler</a>
-            <button type="submit" class="btn btn-primary">
-                Valider et Imprimer le reçu
-            </button>
+            <div style="display: flex; gap: 0.5rem;">
+                <button type="submit" name="action" value="archive" class="btn btn-secondary" style="display: flex; align-items: center; gap: 6px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8v13H3V8"></path><path d="M1 3h22v5H1z"></path><path d="M10 12h4"></path></svg>
+                    Encaisser sans imprimer
+                </button>
+                <button type="submit" name="action" value="print" class="btn btn-primary" style="display: flex; align-items: center; gap: 6px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                    Encaisser & Imprimer
+                </button>
+            </div>
         </div>
     </form>
 </div>

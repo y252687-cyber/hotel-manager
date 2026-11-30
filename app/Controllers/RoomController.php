@@ -38,6 +38,12 @@ class RoomController extends Controller
     public function create(Request $r): void
     {
         if (!Auth::check()) $this->redirect(Env::get('APP_URL') . '/login');
+        
+        // 🔒 SÉCURITÉ : Seul le Gestionnaire (rooms.create) peut créer
+        if (!\App\Core\Permission::can('rooms.create')) {
+            Session::flash('error', 'Seul l\'administrateur de l\'hôtel peut ajouter de nouvelles chambres.');
+            $this->redirect(Env::get('APP_URL') . '/rooms');
+        }
 
         View::renderWithLayout('rooms/index', 'app', [
             'action'     => 'create',
@@ -55,6 +61,13 @@ class RoomController extends Controller
     public function edit(Request $r, int $id): void
     {
         if (!Auth::check()) $this->redirect(Env::get('APP_URL') . '/login');
+        
+        // 🔒 SÉCURITÉ : Seul le Gestionnaire peut modifier les prix (via le formulaire d'édition)
+        // La réceptionniste n'a pas besoin d'accéder à ce formulaire, elle a les boutons rapides.
+        if (!\App\Core\Permission::can('rooms.create')) {
+            Session::flash('error', 'Accès refusé. Utilisez les boutons d\'état pour changer la disponibilité.');
+            $this->redirect(Env::get('APP_URL') . '/rooms');
+        }
 
         $room = Room::find($id, Auth::hotelId());
         if (!$room) {
@@ -78,6 +91,11 @@ class RoomController extends Controller
     public function store(Request $r): void
     {
         if (!Auth::check()) $this->redirect(Env::get('APP_URL') . '/login');
+        
+        if (!\App\Core\Permission::can('rooms.create')) {
+            $this->redirect(Env::get('APP_URL') . '/rooms');
+        }
+        
         Csrf::check();
 
         $data = $this->validate($r);
@@ -87,15 +105,30 @@ class RoomController extends Controller
         }
 
         $data['hotel_id'] = Auth::hotelId();
-        Room::create($data);
 
-        Session::flash('success', 'Chambre créée.');
-        $this->redirect(Env::get('APP_URL') . '/rooms');
+        try {
+            Room::create($data);
+            Session::flash('success', 'Chambre créée avec succès.');
+            $this->redirect(Env::get('APP_URL') . '/rooms');
+        } catch (\PDOException $e) {
+            if ($e->getCode() == 23000) {
+                Session::flash('error', 'Le numéro de chambre "' . htmlspecialchars($data['number']) . '" existe déjà dans cet hôtel.');
+            } else {
+                Session::flash('error', 'Une erreur est survenue lors de la création de la chambre.');
+            }
+            $this->redirect(Env::get('APP_URL') . '/rooms/create');
+        }
     }
 
     public function update(Request $r, int $id): void
     {
         if (!Auth::check()) $this->redirect(Env::get('APP_URL') . '/login');
+        
+        // 🔒 SÉCURITÉ : Seul le Gestionnaire peut mettre à jour les prix
+        if (!\App\Core\Permission::can('rooms.create')) {
+            $this->redirect(Env::get('APP_URL') . '/rooms');
+        }
+        
         Csrf::check();
 
         $data = $this->validate($r);
@@ -104,14 +137,29 @@ class RoomController extends Controller
             $this->redirect(Env::get('APP_URL') . '/rooms/' . $id . '/edit');
         }
 
-        Room::update($id, Auth::hotelId(), $data);
-        Session::flash('success', 'Chambre mise à jour.');
-        $this->redirect(Env::get('APP_URL') . '/rooms');
+        try {
+            Room::update($id, Auth::hotelId(), $data);
+            Session::flash('success', 'Chambre mise à jour.');
+            $this->redirect(Env::get('APP_URL') . '/rooms');
+        } catch (\PDOException $e) {
+            if ($e->getCode() == 23000) {
+                Session::flash('error', 'Le numéro de chambre "' . htmlspecialchars($data['number']) . '" est déjà utilisé par une autre chambre de cet hôtel.');
+            } else {
+                Session::flash('error', 'Une erreur est survenue lors de la mise à jour.');
+            }
+            $this->redirect(Env::get('APP_URL') . '/rooms/' . $id . '/edit');
+        }
     }
 
     public function destroy(Request $r, int $id): void
     {
         if (!Auth::check()) $this->redirect(Env::get('APP_URL') . '/login');
+        
+        if (!\App\Core\Permission::can('rooms.delete')) {
+            Session::flash('error', 'Seul l\'administrateur peut supprimer une chambre.');
+            $this->redirect(Env::get('APP_URL') . '/rooms');
+        }
+        
         Csrf::check();
 
         if (Room::delete($id, Auth::hotelId())) {
@@ -125,10 +173,18 @@ class RoomController extends Controller
     public function updateStatus(Request $r, int $id): void
     {
         if (!Auth::check()) $this->redirect(Env::get('APP_URL') . '/login');
+        
+        // 🔒 SÉCURITÉ : La réceptionniste ET le gestionnaire peuvent changer le statut.
+        // On vérifie juste qu'ils ont le droit de modifier la chambre (rooms.edit ou rooms.create)
+        if (!\App\Core\Permission::can('rooms.edit') && !\App\Core\Permission::can('rooms.create')) {
+            Session::flash('error', 'Accès refusé.');
+            $this->redirect(Env::get('APP_URL') . '/rooms');
+        }
+        
         Csrf::check();
 
         $newStatus = $r->post('status');
-        $allowed = ['available', 'cleaning', 'maintenance'];
+        $allowed = ['available', 'occupied', 'cleaning', 'maintenance'];
 
         if (!in_array($newStatus, $allowed, true)) {
             Session::flash('error', 'Statut invalide.');

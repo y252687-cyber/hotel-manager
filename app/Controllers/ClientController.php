@@ -48,17 +48,42 @@ class ClientController extends Controller
 
     public function store(Request $r): void
     {
-        if (!Auth::check()) $this->redirect(Env::get('APP_URL') . '/login');
+        if (!Auth::check()) {
+            if ($r->isAjax()) {
+                header('Content-Type: application/json');
+                http_response_code(401);
+                echo json_encode(['error' => 'Session expirée.']);
+                exit;
+            }
+            $this->redirect(Env::get('APP_URL') . '/login');
+        }
         Csrf::check();
 
         $data = $this->validate($r);
         if (is_string($data)) {
+            if ($r->isAjax()) {
+                header('Content-Type: application/json');
+                http_response_code(422);
+                echo json_encode(['error' => $data]);
+                exit;
+            }
             Session::flash('error', $data);
             $this->redirect(Env::get('APP_URL') . '/clients/create');
         }
 
         $data['hotel_id'] = Auth::hotelId();
-        Client::create($data);
+        $clientId = Client::create($data);
+
+        // Si requête AJAX, on renvoie du JSON pour la modale
+        if ($r->isAjax()) {
+            header('Content-Type: application/json');
+            echo json_encode([
+                'id'    => $clientId,
+                'name'  => trim($data['first_name'] . ' ' . $data['last_name']),
+                'phone' => $data['phone'] ?? '',
+            ]);
+            exit;
+        }
 
         Session::flash('success', 'Client créé avec succès.');
         $this->redirect(Env::get('APP_URL') . '/clients');

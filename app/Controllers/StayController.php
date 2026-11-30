@@ -12,6 +12,7 @@ use App\Core\Database;
 use App\Core\View;
 use App\Models\Stay;
 use App\Models\Client;
+use PDO;
 
 class StayController extends Controller
 {
@@ -22,14 +23,20 @@ class StayController extends Controller
         $hotelId = Auth::hotelId();
         $pdo = Database::getInstance();
 
-        // Séjours actifs
-        $stays = Stay::all($hotelId, 'active');
+        $stays = Stay::all($hotelId, 'all_active');
 
-        // Statistiques opérationnelles
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM stays WHERE hotel_id = :hid AND DATE(check_in_at) = CURDATE()");
+        $stmt->execute([':hid' => $hotelId]);
+        $arrivalsToday = (int) $stmt->fetchColumn();
+
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM stays WHERE hotel_id = :hid AND DATE(planned_check_out) = CURDATE()");
+        $stmt->execute([':hid' => $hotelId]);
+        $departuresToday = (int) $stmt->fetchColumn();
+
         $stats = [
-            'active_stays' => count($stays),
-            'arrivals_today' => (int) $pdo->query("SELECT COUNT(*) FROM stays WHERE hotel_id = {$hotelId} AND DATE(check_in_at) = CURDATE()")->fetchColumn(),
-            'departures_today' => (int) $pdo->query("SELECT COUNT(*) FROM stays WHERE hotel_id = {$hotelId} AND DATE(planned_check_out) = CURDATE()")->fetchColumn(),
+            'active_stays' => count(array_filter($stays, fn($s) => $s['status'] === 'active')),
+            'arrivals_today' => $arrivalsToday,
+            'departures_today' => $departuresToday,
         ];
 
         View::renderWithLayout('stays/index', 'app', [
@@ -59,11 +66,11 @@ class StayController extends Controller
             WHERE r.hotel_id = :hid AND r.status = 'available'
         ");
         $stmt->execute([':hid' => $hotelId]);
-        $rooms = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        $rooms = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $stmt = $pdo->prepare("SELECT * FROM clients WHERE hotel_id = :hid AND is_anonymous = 0 ORDER BY first_name");
         $stmt->execute([':hid' => $hotelId]);
-        $clients = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        $clients = $stmt->fetchAll(PDO::FETCH_ASSOC);
         
         View::renderWithLayout('stays/index', 'app', [
             'action'     => 'create',
@@ -92,7 +99,7 @@ class StayController extends Controller
             $pdo = Database::getInstance();
             $stmt = $pdo->prepare("SELECT id FROM clients WHERE hotel_id = :hid AND is_anonymous = 1 LIMIT 1");
             $stmt->execute([':hid' => $hotelId]);
-            $anon = $stmt->fetch(\PDO::FETCH_ASSOC);
+            $anon = $stmt->fetch(PDO::FETCH_ASSOC);
             
             if ($anon) {
                 $clientId = (int) $anon['id'];
@@ -121,7 +128,7 @@ class StayController extends Controller
         $agreedRate = (float) $r->post('agreed_rate', 0);
 
         try {
-            Stay::create([
+            $newStayId = Stay::create([
                 'hotel_id'          => $hotelId,
                 'client_id'         => $clientId,
                 'room_id'           => $roomId,
@@ -131,8 +138,10 @@ class StayController extends Controller
                 'agreed_rate'       => $agreedRate,
                 'created_by'        => Auth::id(),
             ]);
-            Session::flash('success', 'Séjour enregistré. Chambre occupée.');
-            $this->redirect(Env::get('APP_URL') . '/stays');
+
+            Session::flash('success', 'Séjour créé. Cliquez sur "Encaisser" pour démarrer le décompte.');
+            $this->redirect(Env::get('APP_URL') . '/stays/' . $newStayId . '/pay');
+            
         } catch (\Exception $e) {
             Session::flash('error', 'Erreur: ' . $e->getMessage());
             $this->redirect(Env::get('APP_URL') . '/stays/create');
@@ -143,6 +152,22 @@ class StayController extends Controller
     {
         if (!Auth::check()) $this->redirect(Env::get('APP_URL') . '/login');
         Csrf::check();
+
+        $stay = Stay::find($id, Auth::hotelId());
+        if (!$stay) {
+            Session::flash('error', 'Séjour introuvable.');
+            $this->redirect(Env::get('APP_URL') . '/stays');
+        }
+
+        if ($stay['status'] !== 'active') {
+            Session::flash('error', 'Ce séjour ne peut pas être clôturé.');
+            $this->redirect(Env::get('APP_URL') . '/stays');
+        }
+
+        if ((float) $stay['balance'] > 0) {
+            Session::flash('error', 'Impossible de clôturer : le client doit encore ' . number_format((float) $stay['balance']) . ' FCFA.');
+            $this->redirect(Env::get('APP_URL') . '/stays');
+        }
 
         if (Stay::checkout($id, Auth::hotelId())) {
             Session::flash('success', 'Séjour clôturé. Chambre en nettoyage.');
