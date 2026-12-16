@@ -11,25 +11,33 @@ class Env
         }
 
         $lines = file($filePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        
+
         foreach ($lines as $line) {
-            if (strpos(trim($line), '#') === 0) {
+            // Retirer le BOM UTF-8 en début de fichier
+            $line = preg_replace('/^\xEF\xBB\xBF/', '', $line);
+            $line = trim($line);
+
+            // Ignorer lignes vides et commentaires
+            if ($line === '' || str_starts_with($line, '#')) {
                 continue;
             }
 
-            if (strpos($line, '=') !== false) {
-                list($name, $value) = explode('=', $line, 2);
-                $name = trim($name);
-                $value = trim($value);
+            if (!str_contains($line, '=')) {
+                continue;
+            }
 
-                if (preg_match('/^"(.*)"$/', $value, $matches) || preg_match('/^\'(.*)\'$/', $value, $matches)) {
-                    $value = $matches[1];
-                }
+            [$name, $value] = explode('=', $line, 2);
+            $name  = trim($name);
+            $value = trim($value);
 
-                if (!array_key_exists($name, $_ENV) && !array_key_exists($name, $_SERVER)) {
-                    $_ENV[$name] = $value;
-                    putenv("{$name}={$value}");
-                }
+            // Retirer les guillemets simples ou doubles autour de la valeur
+            if (preg_match('/^"(.*)"$/', $value, $m) || preg_match("/^'(.*)'$/", $value, $m)) {
+                $value = $m[1];
+            }
+
+            if (!array_key_exists($name, $_ENV) && !array_key_exists($name, $_SERVER)) {
+                $_ENV[$name] = $value;
+                putenv("{$name}={$value}");
             }
         }
     }
@@ -37,12 +45,19 @@ class Env
     public static function get(string $key, $default = null)
     {
         $value = $_ENV[$key] ?? getenv($key);
-        
-        if ($value === false) {
+
+        if ($value === false || $value === null) {
             return $default;
         }
 
-        switch (strtolower($value)) {
+        if (is_string($value)) {
+            // Nettoyer BOM + caractères de contrôle + espaces
+            $value = preg_replace('/^\xEF\xBB\xBF/', '', $value);
+            $value = preg_replace('/[\x00-\x1F\x7F]/', '', $value);
+            $value = trim($value);
+        }
+
+        switch (strtolower((string) $value)) {
             case 'true':
             case '(true)':
                 return true;
@@ -55,6 +70,10 @@ class Env
             case 'empty':
             case '(empty)':
                 return '';
+        }
+
+        if ($value === '') {
+            return $default;
         }
 
         return $value;
