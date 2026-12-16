@@ -15,9 +15,9 @@ $upcomingReservations = $upcomingReservations ?? [];
 $recentPayments = $recentPayments ?? [];
 $recentReceipts = $recentReceipts ?? []; // Sécurité
 
-$activeStaysCount = count($activeStays);
-$arrivalsToday = $stats['arrivals_today'] ?? 0;
-$departuresToday = $stats['departures_today'] ?? 0;
+$activeStaysCount = $activeStaysCount ?? count($activeStays);
+$arrivalsToday = $arrivalsToday ?? $stats['arrivals_today'] ?? 0;
+$departuresToday = $departuresToday ?? $stats['departures_today'] ?? 0;
 ?>
 
 <!-- 1. CARTES STATISTIQUES (DASHBOARD) -->

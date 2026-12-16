@@ -19,9 +19,13 @@ class PaymentsHistoryController extends Controller
         $hotelId = Auth::hotelId();
 
         // Filtres
-        $startDate = $r->get('start_date', date('Y-m-01')); // Début du mois par défaut
-        $endDate = $r->get('end_date', date('Y-m-d')); // Aujourd'hui
-        $method = $r->get('method', 'all');
+        $startDate = (string) $r->get('start_date', date('Y-m-01'));
+        $endDate = (string) $r->get('end_date', date('Y-m-d'));
+        $method = (string) $r->get('method', 'all');
+        if (\DateTimeImmutable::createFromFormat('Y-m-d', $startDate) === false) $startDate = date('Y-m-01');
+        if (\DateTimeImmutable::createFromFormat('Y-m-d', $endDate) === false) $endDate = date('Y-m-d');
+        if ($startDate > $endDate) { [$startDate, $endDate] = [$endDate, $startDate]; }
+        if (!in_array($method, ['all','cash','transfer','mobile_money','card','other'], true)) $method = 'all';
 
         $sql = "SELECT p.*, r.number AS room_number 
                 FROM payments p
@@ -56,6 +60,9 @@ class PaymentsHistoryController extends Controller
         $totalAmount = 0;
         $totalCash = 0;
         $totalTransfer = 0;
+        $totalMobile = 0;
+        $totalCard = 0;
+        $totalOther = 0;
         $count = count($payments);
 
         foreach ($payments as &$p) {
@@ -63,7 +70,11 @@ class PaymentsHistoryController extends Controller
             $totalAmount += $p['amount'];
             if ($p['method'] === 'cash') $totalCash += $p['amount'];
             if ($p['method'] === 'transfer') $totalTransfer += $p['amount'];
+            if ($p['method'] === 'mobile_money') $totalMobile += $p['amount'];
+            if ($p['method'] === 'card') $totalCard += $p['amount'];
+            if ($p['method'] === 'other') $totalOther += $p['amount'];
         }
+        unset($p);
 
         View::renderWithLayout('payments/index', 'app', [
             'payments' => $payments,
@@ -73,6 +84,9 @@ class PaymentsHistoryController extends Controller
             'totalAmount' => $totalAmount,
             'totalCash' => $totalCash,
             'totalTransfer' => $totalTransfer,
+            'totalMobile' => $totalMobile,
+            'totalCard' => $totalCard,
+            'totalOther' => $totalOther,
             'count' => $count,
             'methodsLabels' => $methodsLabels
         ]);

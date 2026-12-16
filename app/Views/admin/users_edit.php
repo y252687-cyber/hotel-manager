@@ -25,8 +25,16 @@
         </div>
 
         <div class="form-group">
-            <label>Nouveau mot de passe (laisser vide pour ne pas changer)</label>
-            <input type="password" name="password" min="6" placeholder="••••••••">
+            <label>Nouveau mot de passe (laisser vide pour ne pas changer) — 10 caractères min., lettre + chiffre</label>
+            <input type="password" name="password" minlength="10" placeholder="••••••••">
+        </div>
+
+        <div class="form-group">
+            <label>Statut du compte</label>
+            <select name="is_active">
+                <option value="1" <?= (int) $user['is_active'] === 1 ? 'selected' : '' ?>>Actif</option>
+                <option value="0" <?= (int) $user['is_active'] === 0 ? 'selected' : '' ?>>Désactivé</option>
+            </select>
         </div>
 
         <div class="form-row">

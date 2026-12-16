@@ -62,6 +62,11 @@ if ($balance <= 0 && $paid < $total) {
             </select>
         </div>
 
+        <div class="form-group">
+            <label>Référence de transaction (Mobile Money / virement, optionnel)</label>
+            <input type="text" name="reference" maxlength="100" placeholder="Ex: TXN123456789">
+        </div>
+
         <div class="form-actions" style="justify-content: space-between; margin-top: 2rem;">
             <a href="<?= $appUrl ?>/stays" class="btn btn-secondary">Annuler</a>
             <div style="display: flex; gap: 0.5rem;">

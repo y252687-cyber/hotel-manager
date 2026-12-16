@@ -67,7 +67,9 @@ $isActive = function(string $path) use ($currentPath) {
                         </div>
                     </button>
                     <div class="user-dropdown" id="userDropdown">
+                        <a href="<?= $appUrl ?>/change-password" class="dropdown-item">Changer mon mot de passe</a>
                         <form method="POST" action="<?= $appUrl ?>/logout">
+                            <?= \App\Core\Csrf::field() ?>
                             <button type="submit" class="dropdown-item">Se déconnecter</button>
                         </form>
                     </div>

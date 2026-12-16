@@ -1,84 +1,82 @@
 <?php
 /** @var \App\Core\Router $router */
 
-// Dashboard
+// Dashboard (tout utilisateur hôtel connecté)
 $router->get('/dashboard', 'DashboardController@index');
 
-// Auth
-$router->get('/login', 'AuthController@showLogin');
-$router->post('/login', 'AuthController@login');
-$router->post('/logout', 'AuthController@logout');
+// Changement de mot de passe (tout utilisateur connecté)
+$router->get('/change-password', 'AuthController@showChangePassword');
+$router->post('/change-password', 'AuthController@changePassword');
 
 // Catégories
-$router->get('/categories', 'RoomCategoryController@index');
-$router->get('/categories/create', 'RoomCategoryController@create');
-$router->post('/categories', 'RoomCategoryController@store');
-$router->get('/categories/{id}/edit', 'RoomCategoryController@edit');
-$router->post('/categories/{id}/update', 'RoomCategoryController@update');
-$router->post('/categories/{id}/delete', 'RoomCategoryController@destroy');
+$router->get('/categories', 'RoomCategoryController@index', 'categories.view');
+$router->get('/categories/create', 'RoomCategoryController@create', 'categories.manage');
+$router->post('/categories', 'RoomCategoryController@store', 'categories.manage');
+$router->get('/categories/{id}/edit', 'RoomCategoryController@edit', 'categories.manage');
+$router->post('/categories/{id}/update', 'RoomCategoryController@update', 'categories.manage');
+$router->post('/categories/{id}/delete', 'RoomCategoryController@destroy', 'categories.manage');
 
 // Chambres
-$router->get('/rooms', 'RoomController@index');
-$router->get('/rooms/create', 'RoomController@create');
-$router->post('/rooms', 'RoomController@store');
-$router->get('/rooms/{id}/edit', 'RoomController@edit');
-$router->post('/rooms/{id}/update', 'RoomController@update');
-$router->post('/rooms/{id}/delete', 'RoomController@destroy');
-$router->post('/rooms/{id}/status', 'RoomController@updateStatus');
+$router->get('/rooms', 'RoomController@index', 'rooms.view');
+$router->get('/rooms/create', 'RoomController@create', 'rooms.create');
+$router->post('/rooms', 'RoomController@store', 'rooms.create');
+$router->get('/rooms/{id}/edit', 'RoomController@edit', 'rooms.create');
+$router->post('/rooms/{id}/update', 'RoomController@update', 'rooms.create');
+$router->post('/rooms/{id}/delete', 'RoomController@destroy', 'rooms.delete');
+$router->post('/rooms/{id}/status', 'RoomController@updateStatus', 'rooms.edit_or_create');
 
 // Clients
-$router->get('/clients', 'ClientController@index');
-$router->get('/clients/create', 'ClientController@create');
-$router->post('/clients', 'ClientController@store');
-$router->get('/clients/{id}/edit', 'ClientController@edit');
-$router->post('/clients/{id}/update', 'ClientController@update');
-$router->post('/clients/{id}/delete', 'ClientController@destroy');
+$router->get('/clients', 'ClientController@index', 'clients.view');
+$router->get('/clients/create', 'ClientController@create', 'clients.manage');
+$router->post('/clients', 'ClientController@store', 'clients.manage');
+$router->get('/clients/{id}/edit', 'ClientController@edit', 'clients.manage');
+$router->post('/clients/{id}/update', 'ClientController@update', 'clients.manage');
+$router->post('/clients/{id}/delete', 'ClientController@destroy', 'clients.manage');
 
 // Séjours
-$router->get('/stays', 'StayController@index');
-$router->get('/stays/create', 'StayController@create');
-$router->post('/stays', 'StayController@store');
-$router->post('/stays/{id}/checkout', 'StayController@checkout');
-$router->post('/stays/{id}/extend', 'StayController@extend');
+$router->get('/stays', 'StayController@index', 'stays.view');
+$router->get('/stays/create', 'StayController@create', 'stays.create');
+$router->post('/stays', 'StayController@store', 'stays.create');
+$router->post('/stays/{id}/checkout', 'StayController@checkout', 'stays.checkout');
+$router->post('/stays/{id}/extend', 'StayController@extend', 'stays.create');
+$router->post('/stays/{id}/cancel', 'StayController@cancel', 'stays.checkout');
 
 // Paiements & Reçus
-$router->get('/stays/{id}/pay', 'PaymentController@showPay');
-$router->post('/stays/{id}/pay', 'PaymentController@processPay');
-$router->get('/receipts/{id}/print', 'PaymentController@printReceipt');
+$router->get('/stays/{id}/pay', 'PaymentController@showPay', 'payments.create');
+$router->post('/stays/{id}/pay', 'PaymentController@processPay', 'payments.create');
+$router->get('/receipts/{id}/print', 'PaymentController@printReceipt', 'payments.view');
 
 // Réservations
-$router->get('/reservations', 'ReservationController@index');
-$router->post('/reservations', 'ReservationController@store');
+$router->get('/reservations', 'ReservationController@index', 'reservations.view');
+$router->post('/reservations', 'ReservationController@store', 'reservations.manage');
+$router->post('/reservations/{id}/checkin', 'ReservationController@checkin', 'reservations.manage');
+$router->post('/reservations/{id}/cancel', 'ReservationController@cancel', 'reservations.manage');
 
 // Historique Paiements
-$router->get('/payments', 'PaymentsHistoryController@index');
+$router->get('/payments', 'PaymentsHistoryController@index', 'payments.view');
 
 // Dépenses
-$router->get('/expenses', 'ExpenseController@index');
-$router->post('/expenses', 'ExpenseController@store');
+$router->get('/expenses', 'ExpenseController@index', 'expenses.view');
+$router->post('/expenses', 'ExpenseController@store', 'expenses.create');
 
 // Recettes & Rapports
-$router->get('/revenues', 'ReportController@revenues');
-$router->get('/reports', 'ReportController@index');
+$router->get('/revenues', 'ReportController@revenues', 'reports.view');
+$router->get('/reports', 'ReportController@index', 'reports.view');
 
 // Paramètres
-$router->get('/settings', 'SettingsController@index');
-$router->post('/settings', 'SettingsController@update');
+$router->get('/settings', 'SettingsController@index', 'settings.edit');
+$router->post('/settings', 'SettingsController@update', 'settings.edit');
 
-// Super Admin
-$router->get('/admin/dashboard', 'AdminController@dashboard');
-$router->get('/admin/hotels', 'AdminController@hotels');
-$router->post('/admin/hotels', 'AdminController@storeHotel');
-$router->get('/admin/users', 'AdminController@users');
-$router->post('/admin/users', 'AdminController@storeUser');
-
-$router->get('/admin/users/{id}/edit', 'AdminController@editUser');
-$router->post('/admin/users/{id}/update', 'AdminController@updateUser');
-$router->post('/admin/users/{id}/delete', 'AdminController@deleteUser');
-// Check-in de réservation
-$router->post('/reservations/{id}/checkin', 'ReservationController@checkin');
-$router->post('/admin/hotels/{id}/toggle', 'AdminController@toggleHotel');
-
-$router->get('/admin/hotels/{id}/edit', 'AdminController@editHotel');
-$router->post('/admin/hotels/{id}/update', 'AdminController@updateHotel');
-$router->post('/admin/hotels/{id}/delete', 'AdminController@deleteHotel');
+// Administration (contrôles internes Super Admin / Admin Hôtel conservés)
+$router->get('/admin/dashboard', 'AdminController@dashboard', 'users.manage');
+$router->get('/admin/hotels', 'AdminController@hotels', 'users.manage');
+$router->post('/admin/hotels', 'AdminController@storeHotel', 'users.manage');
+$router->get('/admin/users', 'AdminController@users', 'users.manage');
+$router->post('/admin/users', 'AdminController@storeUser', 'users.manage');
+$router->get('/admin/users/{id}/edit', 'AdminController@editUser', 'users.manage');
+$router->post('/admin/users/{id}/update', 'AdminController@updateUser', 'users.manage');
+$router->post('/admin/users/{id}/delete', 'AdminController@deleteUser', 'users.manage');
+$router->post('/admin/hotels/{id}/toggle', 'AdminController@toggleHotel', 'users.manage');
+$router->get('/admin/hotels/{id}/edit', 'AdminController@editHotel', 'users.manage');
+$router->post('/admin/hotels/{id}/update', 'AdminController@updateHotel', 'users.manage');
+$router->post('/admin/hotels/{id}/delete', 'AdminController@deleteHotel', 'users.manage');

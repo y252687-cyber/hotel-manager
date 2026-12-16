@@ -23,7 +23,6 @@ $isActive = function(string $path) use ($currentPath) {
     <title>Hotel Manager</title>
     <link rel="stylesheet" href="<?= $appUrl ?>/assets/css/app.css">
     <link rel="stylesheet" href="<?= $appUrl ?>/assets/css/animations.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
 </head>
 <body class="app-body">
 
@@ -85,6 +84,27 @@ $isActive = function(string $path) use ($currentPath) {
                 <span>Paiements</span>
             </a>
             <?php endif; ?>
+
+            <?php if (\App\Core\Permission::can('expenses.view')): ?>
+            <a href="<?= $appUrl ?>/expenses" class="nav-item <?= $isActive('/expenses') ? 'active' : '' ?>">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 7 0 3.5 3.5 0 0 1 0 7H6a3.5 3.5 0 0 0 0 7 3.5 3.5 0 0 0 7 0"></path></svg>
+                <span>Dépenses</span>
+            </a>
+            <?php endif; ?>
+
+            <?php if (\App\Core\Permission::can('reports.view')): ?>
+            <a href="<?= $appUrl ?>/revenues" class="nav-item <?= $isActive('/revenues') ? 'active' : '' ?>">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg>
+                <span>Recettes</span>
+            </a>
+            <?php endif; ?>
+
+            <?php if (\App\Core\Permission::can('settings.edit')): ?>
+            <a href="<?= $appUrl ?>/settings" class="nav-item <?= $isActive('/settings') ? 'active' : '' ?>">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-3a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h3c.6 0 1.1-.2 1.51-1a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v3c0 .6.2 1.1 1 1.51 1 .5 2.19.32 3.19 0l.06-.06a2 2 0 1 1-2.83 2.83Z"></path></svg>
+                <span>Paramètres</span>
+            </a>
+            <?php endif; ?>
         </nav>
     </aside>
 
@@ -107,7 +127,9 @@ $isActive = function(string $path) use ($currentPath) {
                         </div>
                     </button>
                     <div class="user-dropdown" id="userDropdown">
+                        <a href="<?= $appUrl ?>/change-password" class="dropdown-item">Changer mon mot de passe</a>
                         <form method="POST" action="<?= $appUrl ?>/logout">
+                            <?= \App\Core\Csrf::field() ?>
                             <button type="submit" class="dropdown-item">Se déconnecter</button>
                         </form>
                     </div>

@@ -148,6 +148,12 @@ class ClientController extends Controller
         if (empty($firstName)) return 'Le prénom est obligatoire.';
         if (empty($lastName)) return 'Le nom est obligatoire.';
         if (empty($phone)) return 'Le numéro de téléphone est obligatoire.';
+        if (strlen($firstName) > 100 || strlen($lastName) > 100 || strlen($phone) > 30) return 'Champs trop longs.';
+        $email=trim((string) $r->post('email', ''));
+        if ($email !== '' && (strlen($email) > 150 || filter_var($email, FILTER_VALIDATE_EMAIL) === false)) return 'Adresse email invalide.';
+        if (strlen(trim((string) $r->post('id_document_type', ''))) > 50) return 'Type de pièce trop long.';
+        if (strlen(trim((string) $r->post('id_document_number', ''))) > 100) return 'Numéro de pièce trop long.';
+        if (strlen(trim((string) $r->post('address', ''))) > 255) return 'Adresse trop longue.';
 
         return [
             'first_name'         => $firstName,

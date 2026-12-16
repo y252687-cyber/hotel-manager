@@ -82,10 +82,7 @@
                 </div>
 
                 <div class="form-actions">
-                    <label class="checkbox-label">
-                        <input type="checkbox" name="remember"> Se souvenir de moi
-                    </label>
-                    <a href="#" class="link-forgot">Mot de passe oublié ?</a>
+                    <span>Mot de passe oublié ? Contactez votre administrateur.</span>
                 </div>
 
                 <button type="submit" class="btn btn-primary btn-login" id="submitBtn">

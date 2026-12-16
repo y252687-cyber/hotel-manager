@@ -56,7 +56,56 @@ class AuthController extends Controller
 
     public function logout(Request $r): void
     {
+        Csrf::check();
         Auth::logout();
         $this->redirect(Env::get('APP_URL') . '/login');
+    }
+
+    public function showChangePassword(Request $r): void
+    {
+        if (!Auth::check()) {
+            $this->redirect(Env::get('APP_URL') . '/login');
+        }
+        View::renderWithLayout('auth/change-password', 'auth', [
+            'csrfField' => Csrf::field(),
+            'error' => Session::flash('error'),
+            'success' => Session::flash('success'),
+            'forced' => Auth::mustChangePassword(),
+        ]);
+    }
+
+    public function changePassword(Request $r): void
+    {
+        if (!Auth::check()) {
+            $this->redirect(Env::get('APP_URL') . '/login');
+        }
+        Csrf::check();
+
+        $current = (string) $r->post('current_password', '');
+        $new = (string) $r->post('new_password', '');
+        $confirm = (string) $r->post('confirm_password', '');
+
+        if (!self::passwordPolicyOk($new)) {
+            Session::flash('error', 'Mot de passe trop faible : 10 caractères minimum, avec au moins une lettre et un chiffre.');
+            $this->redirect(Env::get('APP_URL') . '/change-password');
+        }
+        if ($new !== $confirm) {
+            Session::flash('error', 'La confirmation ne correspond pas au nouveau mot de passe.');
+            $this->redirect(Env::get('APP_URL') . '/change-password');
+        }
+        if (!Auth::changePassword((int) Auth::id(), $current, $new)) {
+            Session::flash('error', 'Mot de passe actuel incorrect.');
+            $this->redirect(Env::get('APP_URL') . '/change-password');
+        }
+
+        Session::flash('success', 'Mot de passe mis à jour.');
+        $this->redirect(Env::get('APP_URL') . (Auth::roleId() === 1 ? '/admin/dashboard' : '/dashboard'));
+    }
+
+    public static function passwordPolicyOk(string $password): bool
+    {
+        return strlen($password) >= 10
+            && preg_match('/[A-Za-z]/', $password) === 1
+            && preg_match('/[0-9]/', $password) === 1;
     }
 }

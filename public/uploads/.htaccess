@@ -1,0 +1,8 @@
+# Aucun fichier téléversé ne doit être exécuté ni servi directement.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

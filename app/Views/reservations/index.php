@@ -44,6 +44,10 @@
                                 <?= \App\Core\Csrf::field() ?>
                                 <button type="submit" class="btn-icon" style="background:#E0F5EE; color:var(--hm-green);">Check-in</button>
                             </form>
+                            <form method="POST" action="<?= $appUrl ?>/reservations/<?= (int) $r['id'] ?>/cancel" style="display:inline;" onsubmit="return confirm('Annuler cette réservation ?');">
+                                <?= \App\Core\Csrf::field() ?>
+                                <button type="submit" class="btn-icon btn-danger">Annuler</button>
+                            </form>
                         <?php else: ?>
                             <span style="color:var(--hm-text-muted); font-size:0.8rem;">Terminé</span>
                         <?php endif; ?>

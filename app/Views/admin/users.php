@@ -26,7 +26,7 @@ $isSuperAdmin = $isSuperAdmin ?? false;
                 <div class="form-group"><label>Nom *</label><input type="text" name="last_name" required></div>
             </div>
             <div class="form-group"><label>Email *</label><input type="email" name="email" required></div>
-            <div class="form-group"><label>Mot de passe *</label><input type="password" name="password" required min="6"></div>
+            <div class="form-group"><label>Mot de passe * (10 car. min., lettre + chiffre — l'utilisateur devra le changer)</label><input type="password" name="password" required minlength="10"></div>
             <div class="form-row">
                 <?php if ($isSuperAdmin): ?>
                 <div class="form-group">

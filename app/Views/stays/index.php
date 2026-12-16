@@ -102,8 +102,12 @@ $appUrl = \App\Core\Env::get('APP_URL');
                     <div class="room-card-actions" style="display: flex; flex-direction: column; gap: 0.5rem;">
                         <?php if ($isPending): ?>
                             <a href="<?= $appUrl ?>/stays/<?= (int) $s['id'] ?>/pay" class="btn btn-primary" style="width: 100%; background: var(--hm-orange);">Encaisser pour démarrer</a>
+                            <form method="POST" action="<?= $appUrl ?>/stays/<?= (int) $s['id'] ?>/cancel" onsubmit="return confirm('Annuler ce séjour en attente ?');">
+                                <?= \App\Core\Csrf::field() ?>
+                                <button type="submit" class="btn btn-secondary" style="width: 100%;">Annuler le séjour</button>
+                            </form>
                         <?php else: ?>
-                            <button type="button" class="btn btn-secondary" onclick="openExtendModal(<?= (int) $s['id'] ?>)" style="width: 100%;">+1 Heure</button>
+                            <button type="button" class="btn btn-secondary" onclick="openExtendModal(<?= (int) $s['id'] ?>, <?= (float) ($s['room_price_per_hour'] ?? 0) ?>)" style="width: 100%;">+1 Heure</button>
                             <div style="display: flex; gap: 0.5rem; width: 100%;">
                                 <?php if ($balance > 0): ?>
                                     <a href="<?= $appUrl ?>/stays/<?= (int) $s['id'] ?>/pay" class="btn btn-primary" style="flex: 1; background: var(--hm-blue);">Encaisser extra</a>
@@ -130,8 +134,8 @@ $appUrl = \App\Core\Env::get('APP_URL');
                         <input type="number" name="extra_hours" id="extraHours" value="1" min="1">
                     </div>
                     <div class="form-group">
-                        <label>Montant supplémentaire (FCFA)</label>
-                        <input type="number" name="extra_amount" id="extraAmount" value="0" min="0">
+                        <label>Montant supplémentaire (FCFA) — tarif horaire de la chambre</label>
+                        <input type="number" id="extraAmount" value="0" readonly>
                     </div>
                     <div class="form-actions" style="margin-top:1rem; padding-top:1rem;">
                         <button type="button" class="btn btn-secondary" onclick="closeExtendModal()">Annuler</button>
@@ -142,12 +146,20 @@ $appUrl = \App\Core\Env::get('APP_URL');
         </div>
 
         <script>
-            function openExtendModal(id) {
+            let extendPriceHour = 0;
+            function openExtendModal(id, priceHour) {
+                extendPriceHour = priceHour || 0;
                 document.getElementById('extendForm').action = '<?= $appUrl ?>/stays/' + id + '/extend';
                 document.getElementById('extendModal').style.display = 'flex';
                 document.getElementById('extraHours').value = 1;
-                document.getElementById('extraAmount').value = 0;
+                document.getElementById('extraAmount').value = extendPriceHour;
             }
+            document.addEventListener('DOMContentLoaded', function () {
+                const h = document.getElementById('extraHours');
+                if (h) h.addEventListener('input', function () {
+                    document.getElementById('extraAmount').value = extendPriceHour * (parseInt(this.value || '1', 10) || 0);
+                });
+            });
             function closeExtendModal() {
                 document.getElementById('extendModal').style.display = 'none';
             }

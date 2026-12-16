@@ -46,6 +46,12 @@
     <div class="kpi-card" style="background: #fff; border: 1px solid #E2E8F0;">
         <div class="kpi-content"><span class="kpi-label" style="color: #64748B;">Total Virements</span><strong class="kpi-value" style="color: #101D35;"><?= number_format($totalTransfer, 0, ',', ' ') ?> F</strong></div>
     </div>
+    <div class="kpi-card" style="background: #fff; border: 1px solid #E2E8F0;">
+        <div class="kpi-content"><span class="kpi-label" style="color: #64748B;">Total Mobile Money</span><strong class="kpi-value" style="color: #101D35;"><?= number_format($totalMobile ?? 0, 0, ',', ' ') ?> F</strong></div>
+    </div>
+    <div class="kpi-card" style="background: #fff; border: 1px solid #E2E8F0;">
+        <div class="kpi-content"><span class="kpi-label" style="color: #64748B;">Total Cartes</span><strong class="kpi-value" style="color: #101D35;"><?= number_format($totalCard ?? 0, 0, ',', ' ') ?> F</strong></div>
+    </div>
 </div>
 
 <!-- TABLEAU DES TRANSACTIONS -->

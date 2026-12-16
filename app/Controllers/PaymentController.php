@@ -12,9 +12,7 @@ use App\Core\Database;
 use App\Models\Stay;
 use PDO;
 
-if (file_exists(BASE_PATH . '/app/Libraries/dompdf/autoload.inc.php')) {
-    require_once BASE_PATH . '/app/Libraries/dompdf/autoload.inc.php';
-}
+// Dompdf est chargé via l'autoload Composer (vendor/autoload.php, voir public/index.php).
 
 class PaymentController extends Controller
 {
@@ -28,8 +26,8 @@ class PaymentController extends Controller
             $this->redirect(Env::get('APP_URL') . '/stays');
         }
         
-        if ($stay['status'] === 'closed') {
-            Session::flash('error', 'Ce séjour est déjà clôturé.');
+        if (in_array($stay['status'], ['closed', 'cancelled'], true)) {
+            Session::flash('error', 'Ce séjour est déjà clôturé ou annulé.');
             $this->redirect(Env::get('APP_URL') . '/stays');
         }
 
@@ -51,12 +49,21 @@ class PaymentController extends Controller
             $this->redirect(Env::get('APP_URL') . '/stays');
         }
 
-        if ($stay['status'] === 'closed') {
-            Session::flash('error', 'Action impossible : séjour clôturé.');
+        if (in_array($stay['status'], ['closed', 'cancelled'], true)) {
+            Session::flash('error', 'Action impossible : séjour clôturé ou annulé.');
             $this->redirect(Env::get('APP_URL') . '/stays');
         }
 
-        $method = $r->post('method', 'cash');
+        $method = (string) $r->post('method', 'cash');
+        if (!in_array($method, ['cash', 'transfer', 'mobile_money', 'card', 'other'], true)) {
+            Session::flash('error', 'Moyen de paiement invalide.');
+            $this->redirect(Env::get('APP_URL') . '/stays/' . $stayId . '/pay');
+        }
+        $reference = trim((string) $r->post('reference', ''));
+        if (strlen($reference) > 100) {
+            Session::flash('error', 'Référence de transaction trop longue.');
+            $this->redirect(Env::get('APP_URL') . '/stays/' . $stayId . '/pay');
+        }
         $amount = (float) $r->post('amount', 0);
         $action = $r->post('action', 'print');
 
@@ -70,6 +77,15 @@ class PaymentController extends Controller
         try {
             $pdo->beginTransaction();
 
+            // Revérifier le séjour sous verrou (protection double encaissement)
+            $lock = $pdo->prepare("SELECT * FROM stays WHERE id = :id AND hotel_id = :hid FOR UPDATE");
+            $lock->execute([':id' => $stayId, ':hid' => Auth::hotelId()]);
+            $lockedStay = $lock->fetch(PDO::FETCH_ASSOC);
+            if (!$lockedStay || in_array($lockedStay['status'], ['closed', 'cancelled'], true)) {
+                throw new \Exception('Séjour introuvable ou déjà clôturé.');
+            }
+            $stay = $lockedStay;
+
             $currentPaid = (float) $stay['paid_amount'];
             $totalRate = (float) $stay['agreed_rate'];
             $newBalance = $totalRate - ($currentPaid + $amount);
@@ -79,11 +95,12 @@ class PaymentController extends Controller
             }
 
             // 1. Enregistrer le paiement (bindValue pour sécurité)
-            $stmt = $pdo->prepare("INSERT INTO payments (hotel_id, stay_id, amount, method, paid_at, received_by) VALUES (:hid, :stay_id, :amount, :method, NOW(), :user_id)");
+            $stmt = $pdo->prepare("INSERT INTO payments (hotel_id, stay_id, amount, method, reference, paid_at, received_by) VALUES (:hid, :stay_id, :amount, :method, :reference, NOW(), :user_id)");
             $stmt->bindValue(':hid', Auth::hotelId(), PDO::PARAM_INT);
             $stmt->bindValue(':stay_id', $stayId, PDO::PARAM_INT);
             $stmt->bindValue(':amount', $amount);
             $stmt->bindValue(':method', $method, PDO::PARAM_STR);
+            $stmt->bindValue(':reference', $reference !== '' ? $reference : null, $reference !== '' ? PDO::PARAM_STR : PDO::PARAM_NULL);
             $stmt->bindValue(':user_id', Auth::id(), PDO::PARAM_INT);
             $stmt->execute();
             
@@ -92,7 +109,7 @@ class PaymentController extends Controller
             // 2. Démarrer le chrono SI c'est le premier paiement
             $plannedCheckOut = $stay['planned_check_out'];
             
-            if ($stay['status'] === 'pending') {
+            if (in_array($stay['status'], ['pending', ''], true)) {
                 $originalStart = strtotime($stay['check_in_at']);
                 $originalEnd = strtotime($stay['planned_check_out']);
                 $durationSeconds = $originalEnd - $originalStart;
@@ -117,7 +134,7 @@ class PaymentController extends Controller
             $stmt->execute();
 
             // 4. Mettre la chambre en occupée (seulement au 1er paiement)
-            if ($stay['status'] === 'pending') {
+            if (in_array($stay['status'], ['pending', ''], true)) {
                 $stmt = $pdo->prepare("UPDATE rooms SET status = 'occupied' WHERE id = :room_id AND hotel_id = :hid");
                 $stmt->bindValue(':room_id', $stay['room_id'], PDO::PARAM_INT);
                 $stmt->bindValue(':hid', Auth::hotelId(), PDO::PARAM_INT);
@@ -240,7 +257,7 @@ class PaymentController extends Controller
             </table>
             <div class='divider'></div>
             <table>
-                <tr><td class='bold col-label' style='font-size: 11px;'>TOTAL:</td><td class='col-value bold' style='font-size: 11px;'>" . $amount . " FCFA</td></tr>
+                <tr><td class='bold col-label' style='font-size: 11px;'>MONTANT PERÇU:</td><td class='col-value bold' style='font-size: 11px;'>" . $amount . " FCFA</td></tr>
                 <tr><td class='col-label'>Mode:</td><td class='col-value'>" . $methodLabel . "</td></tr>
             </table>
             <div class='divider'></div>

@@ -18,7 +18,7 @@ class ReportController extends Controller {
         $stmt->execute([':hid' => $hid]); 
         $todayRevenue = $stmt->fetchColumn() ?? 0;
         
-        $stmt = $pdo->prepare("SELECT SUM(amount) FROM payments WHERE hotel_id = :hid AND MONTH(paid_at) = MONTH(CURDATE())");
+        $stmt = $pdo->prepare("SELECT SUM(amount) FROM payments WHERE hotel_id = :hid AND MONTH(paid_at) = MONTH(CURDATE()) AND YEAR(paid_at) = YEAR(CURDATE())");
         $stmt->execute([':hid' => $hid]); 
         $monthRevenue = $stmt->fetchColumn() ?? 0;
 
@@ -26,7 +26,7 @@ class ReportController extends Controller {
         $stmt->execute([':hid' => $hid]); 
         $todayExpense = $stmt->fetchColumn() ?? 0;
 
-        $stmt = $pdo->prepare("SELECT SUM(amount) FROM expenses WHERE hotel_id = :hid AND MONTH(expense_date) = MONTH(CURDATE())");
+        $stmt = $pdo->prepare("SELECT SUM(amount) FROM expenses WHERE hotel_id = :hid AND MONTH(expense_date) = MONTH(CURDATE()) AND YEAR(expense_date) = YEAR(CURDATE())");
         $stmt->execute([':hid' => $hid]); 
         $monthExpense = $stmt->fetchColumn() ?? 0;
 

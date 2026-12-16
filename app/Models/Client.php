@@ -15,7 +15,8 @@ class Client
 
         if (!empty($search)) {
             $sql .= " AND (first_name LIKE :search OR last_name LIKE :search OR phone LIKE :search OR email LIKE :search)";
-            $params[':search'] = '%' . $search . '%';
+            $escaped = addcslashes($search, '\\%_');
+            $params[':search'] = '%' . $escaped . '%';
         }
 
         $sql .= " ORDER BY created_at DESC";
@@ -81,6 +82,11 @@ class Client
         
         // Empêcher la suppression si le client a des séjours ou réservations
         $check = $pdo->prepare("SELECT COUNT(*) FROM stays WHERE client_id = :id AND hotel_id = :hid");
+        $check->execute([':id' => $id, ':hid' => $hotelId]);
+        if ((int) $check->fetchColumn() > 0) {
+            return false;
+        }
+        $check = $pdo->prepare("SELECT COUNT(*) FROM reservations WHERE client_id = :id AND hotel_id = :hid");
         $check->execute([':id' => $id, ':hid' => $hotelId]);
         if ((int) $check->fetchColumn() > 0) {
             return false;

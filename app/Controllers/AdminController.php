@@ -28,6 +28,65 @@ class AdminController extends Controller
         }
     }
 
+    /** Rôles attribuables selon l'acteur : jamais le Super Admin (1). */
+    private function allowedRoleIds(): array
+    {
+        return Auth::roleId() === 1 ? [2, 3, 4, 5] : [3, 4, 5];
+    }
+
+    private function emailTaken(string $email, ?int $excludeId = null): bool
+    {
+        $stmt = Database::getInstance()->prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(:e)" . ($excludeId ? " AND id != :x" : "") . " LIMIT 1");
+        $params = [':e' => trim($email)];
+        if ($excludeId) $params[':x'] = $excludeId;
+        $stmt->execute($params);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    private function hotelExistsActive(int $hotelId): bool
+    {
+        $stmt = Database::getInstance()->prepare("SELECT is_active FROM hotels WHERE id = :id LIMIT 1");
+        $stmt->execute([':id' => $hotelId]);
+        $v = $stmt->fetchColumn();
+        return $v !== false && (int) $v === 1;
+    }
+
+    private function countActiveHotelAdmins(int $hotelId): int
+    {
+        $stmt = Database::getInstance()->prepare("SELECT COUNT(*) FROM users WHERE hotel_id = :h AND role_id = 2 AND is_active = 1");
+        $stmt->execute([':h' => $hotelId]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    private function slugify(string $name): string
+    {
+        $s = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $name);
+        if ($s === false) $s = $name;
+        $s = strtolower($s);
+        $s = preg_replace('/[^a-z0-9]+/', '-', $s) ?? '';
+        $s = trim($s, '-');
+        return $s !== '' ? substr($s, 0, 120) : 'hotel';
+    }
+
+    private function generateTemporaryPassword(): string
+    {
+        $lower = 'abcdefghijkmnpqrstuvwxyz';
+        $upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        $digits = '23456789';
+        $symbols = '!@#$%&*+';
+        $all = $lower . $upper . $digits . $symbols;
+        $pick = static fn(string $set): string => $set[random_int(0, strlen($set) - 1)];
+        $chars = [$pick($lower), $pick($upper), $pick($digits), $pick($symbols)];
+        for ($i = 4; $i < 16; $i++) {
+            $chars[] = $pick($all);
+        }
+        for ($i = count($chars) - 1; $i > 0; $i--) {
+            $j = random_int(0, $i);
+            [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
+        }
+        return implode('', $chars);
+    }
+
     public function dashboard(Request $r): void
     {
         $this->checkAdmin();
@@ -99,40 +158,74 @@ class AdminController extends Controller
         Csrf::check();
         $pdo = Database::getInstance();
 
-        $hotelName = trim($r->post('name'));
-        $hotelEmail = trim($r->post('email'));
+        $hotelName = trim((string) $r->post('name', ''));
+        $hotelEmail = trim((string) $r->post('email', ''));
+        $address = trim((string) $r->post('address', ''));
+        $phone = trim((string) $r->post('phone', ''));
 
-        $stmt = $pdo->prepare("INSERT INTO hotels (name, slug, address, phone, email, is_active) VALUES (:n, :s, :a, :p, :e, 1)");
-        $stmt->execute([
-            ':n' => $hotelName,
-            ':s' => strtolower(str_replace(' ', '-', $hotelName)) . '-' . rand(100, 999),
-            ':a' => $r->post('address'),
-            ':p' => $r->post('phone'),
-            ':e' => $hotelEmail
-        ]);
-        $hotelId = (int) $pdo->lastInsertId();
+        if ($hotelName === '' || strlen($hotelName) > 150 || strlen($address) > 255 || strlen($phone) > 30
+            || strlen($hotelEmail) > 150 || filter_var($hotelEmail, FILTER_VALIDATE_EMAIL) === false) {
+            Session::flash('error', 'Informations de l\'hôtel invalides.');
+            $this->redirect(Env::get('APP_URL') . '/admin/hotels');
+        }
 
-        // Identifiants Gestionnaire
-        $initials = strtolower(substr(preg_replace('/[^a-zA-Z]/', '', $hotelName), 0, 3));
-        $adminEmail = "admin@{$initials}.hm"; 
-        $adminPassword = substr(str_shuffle('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%'), 0, 12);
+        try {
+            $pdo->beginTransaction();
 
-        $stmt = $pdo->prepare("
-            INSERT INTO users (hotel_id, role_id, first_name, last_name, email, password_hash, is_active, must_change_password) 
-            VALUES (:h, 2, 'Gestionnaire', :hotel_name, :e, :p, 1, 1)
-        ");
-        $stmt->execute([
-            ':h' => $hotelId,
-            ':hotel_name' => $hotelName,
-            ':e' => $adminEmail,
-            ':p' => password_hash($adminPassword, PASSWORD_DEFAULT)
-        ]);
+            // Slug unique garanti (contrôle + suffixe aléatoire cryptographique)
+            $slugBase = $this->slugify($hotelName);
+            $slug = null;
+            for ($i = 0; $i < 5; $i++) {
+                $candidate = $slugBase . '-' . bin2hex(random_bytes(3));
+                $chk = $pdo->prepare("SELECT id FROM hotels WHERE slug = :s LIMIT 1");
+                $chk->execute([':s' => $candidate]);
+                if ($chk->fetchColumn() === false) { $slug = $candidate; break; }
+            }
+            if ($slug === null) {
+                throw new \RuntimeException('Impossible de générer un identifiant unique pour cet hôtel.');
+            }
 
-        Session::set('new_hotel_credentials', [
-            'hotel_name' => $hotelName,
-            'email' => $adminEmail,
-            'password' => $adminPassword
-        ]);
+            $stmt = $pdo->prepare("INSERT INTO hotels (name, slug, address, phone, email, is_active) VALUES (:n, :s, :a, :p, :e, 1)");
+            $stmt->execute([
+                ':n' => $hotelName,
+                ':s' => $slug,
+                ':a' => $address !== '' ? $address : null,
+                ':p' => $phone !== '' ? $phone : null,
+                ':e' => $hotelEmail,
+            ]);
+            $hotelId = (int) $pdo->lastInsertId();
+
+            // Identifiants du premier admin : email de contact s'il est libre,
+            // sinon adresse unique liée à l'id de l'hôtel (aucune collision possible).
+            $adminEmail = !$this->emailTaken($hotelEmail) ? $hotelEmail : "admin-{$hotelId}@hotel-manager.app";
+            $adminPassword = $this->generateTemporaryPassword();
+
+            $stmt = $pdo->prepare("
+                INSERT INTO users (hotel_id, role_id, first_name, last_name, email, password_hash, is_active, must_change_password)
+                VALUES (:h, 2, 'Admin', :hotel_name, :e, :p, 1, 1)
+            ");
+            $stmt->execute([
+                ':h' => $hotelId,
+                ':hotel_name' => substr($hotelName, 0, 100),
+                ':e' => $adminEmail,
+                ':p' => password_hash($adminPassword, PASSWORD_DEFAULT),
+            ]);
+
+            $pdo->commit();
+
+            Session::set('new_hotel_credentials', [
+                'hotel_name' => $hotelName,
+                'email' => $adminEmail,
+                'password' => $adminPassword,
+            ]);
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('[admin] storeHotel failed: ' . $e->getMessage());
+            Session::flash('error', 'Erreur lors de la création de l\'hôtel. Vérifiez que l\'email n\'est pas déjà utilisé.');
+            $this->redirect(Env::get('APP_URL') . '/admin/hotels');
+        }
 
         Session::flash('success', 'Hôtel créé. Les identifiants du gestionnaire sont disponibles ci-dessous.');
         $this->redirect(Env::get('APP_URL') . '/admin/hotels');
@@ -281,7 +374,9 @@ class AdminController extends Controller
             $hotels = $stmt->fetchAll(\PDO::FETCH_ASSOC);
         }
         
-        $roles = $pdo->query("SELECT * FROM roles WHERE id > 1")->fetchAll(\PDO::FETCH_ASSOC);
+        $roles = $pdo->query(Auth::roleId() === 1
+            ? "SELECT * FROM roles WHERE id BETWEEN 2 AND 5 ORDER BY id"
+            : "SELECT * FROM roles WHERE id BETWEEN 3 AND 5 ORDER BY id")->fetchAll(\PDO::FETCH_ASSOC);
 
         View::renderWithLayout('admin/users', $isSuperAdmin ? 'admin' : 'app', [
             'users' => $users,
@@ -300,24 +395,50 @@ class AdminController extends Controller
         Csrf::check();
         $pdo = Database::getInstance();
 
-        $hotelId = (Auth::roleId() === 1) ? (int) $r->post('hotel_id') : Auth::hotelId();
+        $hotelId = (Auth::roleId() === 1) ? (int) $r->post('hotel_id') : (int) Auth::hotelId();
+        $roleId = (int) $r->post('role_id');
+        $firstName = trim((string) $r->post('first_name', ''));
+        $lastName = trim((string) $r->post('last_name', ''));
+        $email = trim((string) $r->post('email', ''));
+        $password = (string) $r->post('password', '');
 
-        $stmt = $pdo->prepare("SELECT id FROM users WHERE email = :e");
-        $stmt->execute([':e' => $r->post('email')]);
-        if ($stmt->fetch()) {
+        if (!in_array($roleId, $this->allowedRoleIds(), true)) {
+            Session::flash('error', 'Rôle invalide pour votre niveau d\'accès.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+        if ($firstName === '' || strlen($firstName) > 100 || $lastName === '' || strlen($lastName) > 100
+            || strlen($email) > 150 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            Session::flash('error', 'Informations utilisateur invalides.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+        if (!AuthController::passwordPolicyOk($password)) {
+            Session::flash('error', 'Mot de passe trop faible : 10 caractères minimum, avec au moins une lettre et un chiffre.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+        if (!$this->hotelExistsActive($hotelId)) {
+            Session::flash('error', 'Hôtel introuvable ou inactif.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+        if ($this->emailTaken($email)) {
             Session::flash('error', 'Cet email est déjà utilisé.');
-            $this->redirect(Env::get('APP_URL') . (Auth::roleId() === 1 ? '/admin/users' : '/admin/users'));
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
         }
 
-        $stmt = $pdo->prepare("INSERT INTO users (hotel_id, role_id, first_name, last_name, email, password_hash, is_active) VALUES (:h, :r, :f, :l, :e, :p, 1)");
-        $stmt->execute([
-            ':h' => $hotelId,
-            ':r' => $r->post('role_id'),
-            ':f' => $r->post('first_name'),
-            ':l' => $r->post('last_name'),
-            ':e' => $r->post('email'),
-            ':p' => password_hash($r->post('password'), PASSWORD_DEFAULT)
-        ]);
+        try {
+            $stmt = $pdo->prepare("INSERT INTO users (hotel_id, role_id, first_name, last_name, email, password_hash, is_active, must_change_password) VALUES (:h, :r, :f, :l, :e, :p, 1, 1)");
+            $stmt->execute([
+                ':h' => $hotelId,
+                ':r' => $roleId,
+                ':f' => $firstName,
+                ':l' => $lastName,
+                ':e' => strtolower($email),
+                ':p' => password_hash($password, PASSWORD_DEFAULT),
+            ]);
+        } catch (\PDOException $e) {
+            error_log('[admin] storeUser failed: ' . $e->getMessage());
+            Session::flash('error', 'Erreur lors de la création : cet email est peut-être déjà utilisé.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
 
         Session::flash('success', 'Utilisateur créé avec succès.');
         $this->redirect(Env::get('APP_URL') . '/admin/users');
@@ -337,6 +458,11 @@ class AdminController extends Controller
             $this->redirect(Env::get('APP_URL') . '/admin/users');
         }
 
+        if ((int) $user['role_id'] === 1) {
+            Session::flash('error', 'Accès refusé : compte Super Admin protégé.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+
         // Vérifier que le gestionnaire modifie bien un utilisateur de son hôtel
         if (Auth::roleId() === 2 && $user['hotel_id'] != Auth::hotelId()) {
             Session::flash('error', 'Accès refusé.');
@@ -352,7 +478,9 @@ class AdminController extends Controller
             $hotels = $stmt->fetchAll(\PDO::FETCH_ASSOC);
         }
         
-        $roles = $pdo->query("SELECT * FROM roles WHERE id > 1")->fetchAll(\PDO::FETCH_ASSOC);
+        $roles = $pdo->query(Auth::roleId() === 1
+            ? "SELECT * FROM roles WHERE id BETWEEN 2 AND 5 ORDER BY id"
+            : "SELECT * FROM roles WHERE id BETWEEN 3 AND 5 ORDER BY id")->fetchAll(\PDO::FETCH_ASSOC);
 
         View::renderWithLayout('admin/users_edit', $isSuperAdmin ? 'admin' : 'app', [
             'user' => $user,
@@ -369,33 +497,83 @@ class AdminController extends Controller
         Csrf::check();
         $pdo = Database::getInstance();
 
-        // Vérifier les droits
-        if (Auth::roleId() === 2) {
-            $stmt = $pdo->prepare("SELECT hotel_id FROM users WHERE id = :id");
-            $stmt->execute([':id' => $id]);
-            if ($stmt->fetchColumn() != Auth::hotelId()) {
-                Session::flash('error', 'Accès refusé.');
-                $this->redirect(Env::get('APP_URL') . '/admin/users');
-            }
+        $stmt = $pdo->prepare("SELECT * FROM users WHERE id = :id LIMIT 1");
+        $stmt->execute([':id' => $id]);
+        $target = $stmt->fetch(\PDO::FETCH_ASSOC);
+        if (!$target || (int) $target['role_id'] === 1) {
+            Session::flash('error', 'Accès refusé.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+        if (Auth::roleId() === 2 && (int) $target['hotel_id'] !== (int) Auth::hotelId()) {
+            Session::flash('error', 'Accès refusé.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+
+        $newHotelId = (Auth::roleId() === 1) ? (int) $r->post('hotel_id') : (int) Auth::hotelId();
+        $newRoleId = (int) $r->post('role_id');
+        $firstName = trim((string) $r->post('first_name', ''));
+        $lastName = trim((string) $r->post('last_name', ''));
+        $email = trim((string) $r->post('email', ''));
+        $isActive = ((int) $r->post('is_active', $target['is_active'])) === 1 ? 1 : 0;
+
+        if (!in_array($newRoleId, $this->allowedRoleIds(), true)) {
+            Session::flash('error', 'Rôle invalide pour votre niveau d\'accès.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+        if ($id === (int) Auth::id() && ((int) $target['role_id'] !== $newRoleId || (int) $target['hotel_id'] !== $newHotelId || $isActive === 0)) {
+            Session::flash('error', 'Vous ne pouvez pas modifier votre propre rôle, votre hôtel ou désactiver votre compte.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+        if ($firstName === '' || strlen($firstName) > 100 || $lastName === '' || strlen($lastName) > 100
+            || strlen($email) > 150 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            Session::flash('error', 'Informations utilisateur invalides.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+        if (!$this->hotelExistsActive($newHotelId)) {
+            Session::flash('error', 'Hôtel introuvable ou inactif.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+        if ($this->emailTaken($email, $id)) {
+            Session::flash('error', 'Cet email est déjà utilisé par un autre compte.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+        // Ne jamais laisser un hôtel sans admin actif
+        if ((int) $target['role_id'] === 2 && $newRoleId !== 2 && $this->countActiveHotelAdmins((int) $target['hotel_id']) <= 1) {
+            Session::flash('error', 'Impossible : dernier administrateur actif de cet hôtel.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
         }
 
         $passwordSql = "";
         $params = [
-            ':h' => (Auth::roleId() === 1) ? $r->post('hotel_id') : Auth::hotelId(),
-            ':r' => $r->post('role_id'),
-            ':f' => $r->post('first_name'),
-            ':l' => $r->post('last_name'),
-            ':e' => $r->post('email'),
-            ':id' => $id
+            ':h' => $newHotelId,
+            ':r' => $newRoleId,
+            ':f' => $firstName,
+            ':l' => $lastName,
+            ':e' => strtolower($email),
+            ':active' => $isActive,
+            ':id' => $id,
         ];
 
-        if (!empty($r->post('password'))) {
-            $passwordSql = ", password_hash = :p";
-            $params[':p'] = password_hash($r->post('password'), PASSWORD_DEFAULT);
+        $newPassword = (string) $r->post('password', '');
+        if ($newPassword !== '') {
+            if (!AuthController::passwordPolicyOk($newPassword)) {
+                Session::flash('error', 'Mot de passe trop faible : 10 caractères minimum, avec au moins une lettre et un chiffre.');
+                $this->redirect(Env::get('APP_URL') . '/admin/users/' . $id . '/edit');
+            }
+            $isSelf = $id === (int) Auth::id();
+            $passwordSql = ", password_hash = :p, must_change_password = :force";
+            $params[':p'] = password_hash($newPassword, PASSWORD_DEFAULT);
+            $params[':force'] = $isSelf ? 0 : 1;
         }
 
-        $stmt = $pdo->prepare("UPDATE users SET hotel_id = :h, role_id = :r, first_name = :f, last_name = :l, email = :e $passwordSql WHERE id = :id");
-        $stmt->execute($params);
+        try {
+            $stmt = $pdo->prepare("UPDATE users SET hotel_id = :h, role_id = :r, first_name = :f, last_name = :l, email = :e, is_active = :active $passwordSql WHERE id = :id");
+            $stmt->execute($params);
+        } catch (\PDOException $e) {
+            error_log('[admin] updateUser failed: ' . $e->getMessage());
+            Session::flash('error', 'Erreur lors de la mise à jour : cet email est peut-être déjà utilisé.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
 
         Session::flash('success', 'Utilisateur mis à jour.');
         $this->redirect(Env::get('APP_URL') . '/admin/users');
@@ -412,11 +590,35 @@ class AdminController extends Controller
             $this->redirect(Env::get('APP_URL') . '/admin/users');
         }
 
-        if (Auth::roleId() === 2) {
-            $stmt = $pdo->prepare("SELECT hotel_id FROM users WHERE id = :id");
-            $stmt->execute([':id' => $id]);
-            if ($stmt->fetchColumn() != Auth::hotelId()) {
-                Session::flash('error', 'Accès refusé.');
+        $stmt = $pdo->prepare("SELECT * FROM users WHERE id = :id LIMIT 1");
+        $stmt->execute([':id' => $id]);
+        $target = $stmt->fetch(\PDO::FETCH_ASSOC);
+        if (!$target || (int) $target['role_id'] === 1) {
+            Session::flash('error', 'Accès refusé.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+        if (Auth::roleId() === 2 && (int) $target['hotel_id'] !== (int) Auth::hotelId()) {
+            Session::flash('error', 'Accès refusé.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+        if ((int) $target['role_id'] === 2 && $this->countActiveHotelAdmins((int) $target['hotel_id']) <= 1) {
+            Session::flash('error', 'Impossible : dernier administrateur actif de cet hôtel.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+
+        // Historique comptable : la suppression dure est refusée, la désactivation s'impose.
+        $refs = [
+            "SELECT COUNT(*) FROM payments WHERE received_by = :id",
+            "SELECT COUNT(*) FROM receipts WHERE issued_by = :id",
+            "SELECT COUNT(*) FROM expenses WHERE recorded_by = :id",
+            "SELECT COUNT(*) FROM stays WHERE created_by = :id",
+            "SELECT COUNT(*) FROM reservations WHERE created_by = :id",
+        ];
+        foreach ($refs as $sql) {
+            $chk = $pdo->prepare($sql);
+            $chk->execute([':id' => $id]);
+            if ((int) $chk->fetchColumn() > 0) {
+                Session::flash('error', 'Cet utilisateur a un historique : désactivez son compte plutôt que le supprimer.');
                 $this->redirect(Env::get('APP_URL') . '/admin/users');
             }
         }

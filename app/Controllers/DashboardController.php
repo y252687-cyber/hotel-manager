@@ -40,6 +40,15 @@ class DashboardController extends Controller
         $stmt->execute([':hid' => $hotelId]);
         $clientsPresent = (int) $stmt->fetchColumn();
 
+        // 3bis. Arrivées et départs du jour
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM stays WHERE hotel_id = :hid AND DATE(check_in_at) = CURDATE()");
+        $stmt->execute([':hid' => $hotelId]);
+        $arrivalsToday = (int) $stmt->fetchColumn();
+
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM stays WHERE hotel_id = :hid AND DATE(planned_check_out) = CURDATE()");
+        $stmt->execute([':hid' => $hotelId]);
+        $departuresToday = (int) $stmt->fetchColumn();
+
         // 4. Séjours en cours
         $stmt = $pdo->prepare("
             SELECT s.*, r.number AS room_number, c.first_name, c.last_name, c.is_anonymous
@@ -105,6 +114,10 @@ class DashboardController extends Controller
             'occupiedRooms'        => (int) ($roomStats['occupied'] ?? 0),
             'availableRooms'       => (int) ($roomStats['available'] ?? 0),
             'clientsPresent'       => $clientsPresent,
+            'activeStaysCount'     => $clientsPresent,
+            'arrivalsToday'        => $arrivalsToday,
+            'departuresToday'      => $departuresToday,
+            'stats'                => ['arrivals_today' => $arrivalsToday, 'departures_today' => $departuresToday],
             'activeStays'          => $activeStays,
             'upcomingReservations' => $upcomingReservations,
             'recentPayments'       => $recentPayments,

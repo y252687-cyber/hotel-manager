@@ -191,21 +191,40 @@ class RoomController extends Controller
             $this->redirect(Env::get('APP_URL') . '/rooms');
         }
 
+        // Le statut "occupied" est dérivé des séjours : jamais manuel.
+        if ($newStatus === 'occupied') {
+            Session::flash('error', 'Le statut occupé est automatique (premier encaissement).');
+            $this->redirect(Env::get('APP_URL') . '/rooms');
+        }
+
+        $hotelId = (int) Auth::hotelId();
         $pdo = Database::getInstance();
-        
-        if ($newStatus === 'cleaning') {
-            $stmt = $pdo->prepare("SELECT id FROM stays WHERE room_id = :rid AND hotel_id = :hid AND status = 'active' LIMIT 1");
-            $stmt->execute([':rid' => $id, ':hid' => Auth::hotelId()]);
-            $activeStay = $stmt->fetchColumn();
-            
-            if ($activeStay) {
-                $stmt = $pdo->prepare("UPDATE stays SET status = 'closed', check_out_at = NOW() WHERE id = :sid");
-                $stmt->execute([':sid' => $activeStay]);
+
+        $stmt = $pdo->prepare("SELECT id, status FROM stays WHERE room_id = :rid AND hotel_id = :hid AND status IN ('pending','active','') ORDER BY id DESC");
+        $stmt->execute([':rid' => $id, ':hid' => $hotelId]);
+        $openStays = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+        if ($openStays) {
+            if ($newStatus !== 'cleaning') {
+                Session::flash('error', 'Statut impossible : un séjour est en cours/en attente dans cette chambre.');
+                $this->redirect(Env::get('APP_URL') . '/rooms');
+            }
+            // Passage en nettoyage = clôture : uniquement si soldé et actif.
+            foreach ($openStays as $os) {
+                if (in_array($os['status'], ['pending', ''], true)) {
+                    Session::flash('error', 'Séjour en attente de paiement : encaissez-le ou annulez-le d\'abord.');
+                    $this->redirect(Env::get('APP_URL') . '/rooms');
+                }
+            }
+            $error = \App\Models\Stay::checkout((int) $openStays[0]['id'], $hotelId);
+            if ($error !== null) {
+                Session::flash('error', $error);
+                $this->redirect(Env::get('APP_URL') . '/rooms');
             }
         }
 
         $stmt = $pdo->prepare("UPDATE rooms SET status = :st WHERE id = :id AND hotel_id = :hid");
-        $stmt->execute([':st' => $newStatus, ':id' => $id, ':hid' => Auth::hotelId()]);
+        $stmt->execute([':st' => $newStatus, ':id' => $id, ':hid' => $hotelId]);
 
         Session::flash('success', 'Statut de la chambre mis à jour.');
         $this->redirect(Env::get('APP_URL') . '/rooms');
@@ -225,6 +244,10 @@ class RoomController extends Controller
         if (empty($number)) return 'Numéro obligatoire.';
         if (!in_array($status, self::STATUSES, true)) return 'Statut invalide.';
         if ($priceNight <= 0) return 'Le tarif de nuitée/journée doit être supérieur à 0.';
+        if ($priceHour < 0) return 'Le tarif horaire ne peut pas être négatif.';
+        if (strlen($number) > 20) return 'Numéro de chambre trop long.';
+        if ($floor !== null && $floor !== '' && ((int) $floor < 0 || (int) $floor > 50)) return 'Étage invalide.';
+        if (RoomCategory::find($categoryId, (int) Auth::hotelId()) === null) return 'Catégorie introuvable dans cet hôtel.';
 
         return [
             'category_id'     => $categoryId,

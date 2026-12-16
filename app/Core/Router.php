@@ -6,17 +6,17 @@ class Router
 {
     private array $routes = [];
 
-    public function get(string $path, $handler): void
+    public function get(string $path, $handler, ?string $permission = null): void
     {
-        $this->addRoute('GET', $path, $handler);
+        $this->addRoute('GET', $path, $handler, $permission);
     }
 
-    public function post(string $path, $handler): void
+    public function post(string $path, $handler, ?string $permission = null): void
     {
-        $this->addRoute('POST', $path, $handler);
+        $this->addRoute('POST', $path, $handler, $permission);
     }
 
-    private function addRoute(string $method, string $path, $handler): void
+    private function addRoute(string $method, string $path, $handler, ?string $permission = null): void
     {
         // Convertit /categories/{id}/edit en regex
         $pattern = preg_replace('/\{([a-zA-Z_]+)\}/', '(?P<$1>[^/]+)', $path);
@@ -26,6 +26,7 @@ class Router
             'method'  => $method,
             'pattern' => $pattern,
             'handler' => $handler,
+            'permission' => $permission,
         ];
     }
 
@@ -51,13 +52,28 @@ class Router
                         $params[$key] = $value;
                     }
                 }
+                if (!empty($route['permission']) && !$this->isAllowed($route['permission'])) {
+                    http_response_code(403);
+                    Session::flash('error', 'Accès refusé : droit insuffisant.');
+                    $target = (Auth::roleId() === 1) ? '/admin/dashboard' : '/dashboard';
+                    header('Location: ' . Env::get('APP_URL') . $target);
+                    return;
+                }
                 $this->callHandler($route['handler'], $request, array_values($params));
                 return;
             }
         }
 
         http_response_code(404);
-        echo "404 — Page non trouvée : <code>" . htmlspecialchars($path) . "</code>";
+        echo "404 — Page non trouvée.";
+    }
+
+    private function isAllowed(string $permission): bool
+    {
+        if ($permission === 'rooms.edit_or_create') {
+            return Permission::can('rooms.edit') || Permission::can('rooms.create');
+        }
+        return Permission::can($permission);
     }
 
     private function callHandler($handler, Request $request, array $params = []): void
@@ -72,16 +88,18 @@ class Router
             $fullClass = 'App\\Controllers\\' . $class;
 
             if (!class_exists($fullClass)) {
+                error_log("[router] Contrôleur introuvable: $fullClass");
                 http_response_code(500);
-                echo "Contrôleur introuvable : <code>{$fullClass}</code>";
+                echo "Erreur interne.";
                 return;
             }
 
             $controller = new $fullClass();
 
             if (!method_exists($controller, $method)) {
+                error_log("[router] Méthode introuvable: {$fullClass}::{$method}()");
                 http_response_code(500);
-                echo "Méthode introuvable : <code>{$fullClass}::{$method}()</code>";
+                echo "Erreur interne.";
                 return;
             }
 

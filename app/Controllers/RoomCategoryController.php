@@ -73,6 +73,10 @@ class RoomCategoryController extends Controller
         Csrf::check();
         $n = trim((string) $r->post('name','')); $d = trim((string) $r->post('description',''));
         $p = (float) $r->post('base_price',0); $c = (int) $r->post('capacity',1);
+        if (!$n || $p <= 0 || $c < 1 || $c > 50 || strlen($n) > 100 || strlen($d) > 255) {
+            Session::flash('error', 'Champs invalides.');
+            $this->redirect(Env::get('APP_URL').'/categories/'.$id.'/edit');
+        }
         RoomCategory::update($id, Auth::hotelId(), ['name' => $n, 'description' => $d, 'base_price' => $p, 'capacity' => $c]);
         Session::flash('success', 'Catégorie mise à jour.');
         $this->redirect(Env::get('APP_URL').'/categories');

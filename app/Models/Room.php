@@ -73,7 +73,12 @@ class Room
     public static function delete(int $id, int $hotelId): bool
     {
         $pdo = Database::getInstance();
-        $check = $pdo->prepare("SELECT COUNT(*) FROM stays WHERE room_id = :id AND hotel_id = :hid AND status = 'active'");
+        $check = $pdo->prepare("SELECT COUNT(*) FROM stays WHERE room_id = :id AND hotel_id = :hid AND status IN ('pending','active','')");
+        $check->execute([':id' => $id, ':hid' => $hotelId]);
+        if ((int) $check->fetchColumn() > 0) {
+            return false;
+        }
+        $check = $pdo->prepare("SELECT COUNT(*) FROM reservations WHERE room_id = :id AND hotel_id = :hid AND status IN ('pending','confirmed')");
         $check->execute([':id' => $id, ':hid' => $hotelId]);
         if ((int) $check->fetchColumn() > 0) {
             return false;
