@@ -240,13 +240,13 @@ class PaymentController extends Controller
             <meta charset='utf-8'>
             <style>
                 * { box-sizing: border-box; }
-                body { font-family: 'Courier', monospace; font-size: 9px; width: 100%; margin: 0; padding: 5px; }
+                body { font-family: 'Courier', monospace; font-size: 8px; width: 100%; margin: 0; padding: 3px; line-height: 1.25; }
                 .center { text-align: center; }
                 .bold { font-weight: bold; }
-                .divider { border-top: 1px dashed #000; margin: 4px 0; }
-                .title { font-size: 13px; font-weight: bold; }
+                .divider { border-top: 1px dashed #000; margin: 3px 0; }
+                .title { font-size: 12px; font-weight: bold; }
                 table { width: 100%; border-collapse: collapse; }
-                td { padding: 1px 0; vertical-align: top; }
+                td { padding: 1px 0; vertical-align: top; font-size: 8px; }
                 .col-label { width: 45%; }
                 .col-value { width: 55%; text-align: right; word-wrap: break-word; }
             </style>
@@ -286,7 +286,7 @@ class PaymentController extends Controller
         $dompdf->loadHtml($html);
         $dompdf->setPaper([0, 0, 226.77, 700], 'portrait');
         $dompdf->render();
-        $dompdf->stream("recu_" . $data['number'] . ".pdf", ["Attachment" => false]);
+        $dompdf->stream("recu_" . $data['number'] . ".pdf", ["Attachment" => true]);
         exit;
     }
 }

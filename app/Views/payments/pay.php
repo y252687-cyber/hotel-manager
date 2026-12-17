@@ -41,6 +41,9 @@ if ($balance <= 0 && $paid < $total) {
             <?= number_format($balance, 0, ',', ' ') ?> FCFA
         </strong>
     </div>
+    <div class="text-muted" style="font-size: 0.8rem; margin-top: 0.6rem;">
+        Séjour : du <?= date('d/m/Y H:i', strtotime($stay['check_in_at'])) ?> au <?= date('d/m/Y H:i', strtotime($stay['planned_check_out'])) ?>
+    </div>
 </div>
 
 <?php if (!empty($receipt)): ?>
