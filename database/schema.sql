@@ -1,6 +1,6 @@
 -- HotelManager — schéma de base de données (généré depuis la structure réelle)
--- Import : mysql -u <user> -p < database/schema.sql
--- Aucune donnée métier n'est incluse. Les rôles et permissions sont dans seed.sql.
+-- Installation neuve : importer schema.sql puis seed.sql.
+-- Aucune donnée métier n'est incluse. Les rôles, permissions et forfaits sont dans seed.sql.
 
 SET FOREIGN_KEY_CHECKS=0;
 
@@ -25,6 +25,7 @@ CREATE TABLE `clients` (
   PRIMARY KEY (`id`),
   KEY `idx_clients_hotel` (`hotel_id`),
   KEY `idx_clients_anon` (`is_anonymous`),
+  KEY `idx_clients_hotel_phone` (`hotel_id`,`phone`),
   CONSTRAINT `fk_clients_hotel` FOREIGN KEY (`hotel_id`) REFERENCES `hotels` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -72,7 +73,8 @@ CREATE TABLE `login_attempts` (
   `attempted_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_login_email` (`email`),
-  KEY `idx_login_attempted` (`attempted_at`)
+  KEY `idx_login_attempted` (`attempted_at`),
+  KEY `idx_login_attempts_email_success_at` (`email`,`success`,`attempted_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `payments`;
@@ -105,6 +107,25 @@ CREATE TABLE `permissions` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `plans`;
+CREATE TABLE `plans` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `code` varchar(50) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `description` varchar(255) DEFAULT NULL,
+  `price_monthly` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `price_yearly` decimal(12,2) DEFAULT NULL,
+  `currency` varchar(10) NOT NULL DEFAULT 'FCFA',
+  `max_rooms` int(10) unsigned DEFAULT NULL,
+  `max_users` int(10) unsigned DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_plans_code` (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `receipts`;
@@ -235,6 +256,7 @@ CREATE TABLE `stays` (
   KEY `idx_stays_hotel` (`hotel_id`),
   KEY `idx_stays_status` (`status`),
   KEY `idx_stays_dates` (`check_in_at`,`planned_check_out`),
+  KEY `idx_stays_hotel_room_status` (`hotel_id`,`room_id`,`status`),
   CONSTRAINT `fk_stays_client` FOREIGN KEY (`client_id`) REFERENCES `clients` (`id`),
   CONSTRAINT `fk_stays_hotel` FOREIGN KEY (`hotel_id`) REFERENCES `hotels` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_stays_room` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`),
@@ -259,6 +281,65 @@ CREATE TABLE `stay_services` (
   CONSTRAINT `fk_ss_stay` FOREIGN KEY (`stay_id`) REFERENCES `stays` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_ss_user` FOREIGN KEY (`recorded_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+DROP TABLE IF EXISTS `subscriptions`;
+CREATE TABLE `subscriptions` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `hotel_id` int(10) unsigned NOT NULL,
+  `plan_id` int(10) unsigned NOT NULL,
+  `status` enum('trial','active','past_due','suspended','cancelled','expired') NOT NULL DEFAULT 'trial',
+  `billing_interval` enum('monthly','yearly') NOT NULL DEFAULT 'monthly',
+  `started_at` datetime NOT NULL,
+  `current_period_start` datetime DEFAULT NULL,
+  `current_period_end` datetime DEFAULT NULL,
+  `trial_ends_at` datetime DEFAULT NULL,
+  `grace_ends_at` datetime DEFAULT NULL,
+  `cancelled_at` datetime DEFAULT NULL,
+  `last_payment_method` varchar(50) DEFAULT NULL,
+  `last_payment_reference` varchar(100) DEFAULT NULL,
+  `last_amount_paid` decimal(12,2) DEFAULT NULL,
+  `notes` varchar(255) DEFAULT NULL,
+  `created_by` int(10) unsigned DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_subscriptions_hotel` (`hotel_id`),
+  KEY `idx_subscriptions_status_period` (`status`,`current_period_end`),
+  KEY `idx_subscriptions_trial_ends` (`trial_ends_at`),
+  KEY `fk_subscriptions_plan` (`plan_id`),
+  KEY `fk_subscriptions_creator` (`created_by`),
+  CONSTRAINT `fk_subscriptions_creator` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_subscriptions_hotel` FOREIGN KEY (`hotel_id`) REFERENCES `hotels` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_subscriptions_plan` FOREIGN KEY (`plan_id`) REFERENCES `plans` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `subscription_payments`;
+CREATE TABLE `subscription_payments` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `hotel_id` int(10) unsigned NOT NULL,
+  `subscription_id` int(10) unsigned NOT NULL,
+  `plan_id` int(10) unsigned NOT NULL,
+  `billing_interval` enum('monthly','yearly') NOT NULL DEFAULT 'monthly',
+  `months` smallint(5) unsigned NOT NULL DEFAULT 1,
+  `amount` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `method` enum('cash','transfer','mobile_money','card','other','manual') NOT NULL DEFAULT 'manual',
+  `reference` varchar(100) DEFAULT NULL,
+  `paid_at` datetime NOT NULL,
+  `valid_from` datetime NOT NULL,
+  `valid_to` datetime NOT NULL,
+  `validated_by` int(10) unsigned DEFAULT NULL,
+  `notes` varchar(255) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_subpay_hotel_paid` (`hotel_id`,`paid_at`),
+  KEY `idx_subpay_subscription` (`subscription_id`),
+  KEY `fk_subpay_plan` (`plan_id`),
+  KEY `fk_subpay_validator` (`validated_by`),
+  CONSTRAINT `fk_subpay_hotel` FOREIGN KEY (`hotel_id`) REFERENCES `hotels` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_subpay_plan` FOREIGN KEY (`plan_id`) REFERENCES `plans` (`id`),
+  CONSTRAINT `fk_subpay_subscription` FOREIGN KEY (`subscription_id`) REFERENCES `subscriptions` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_subpay_validator` FOREIGN KEY (`validated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `users`;
 CREATE TABLE `users` (
@@ -293,10 +374,5 @@ CREATE TABLE `user_permissions` (
   CONSTRAINT `fk_up_perm` FOREIGN KEY (`permission_id`) REFERENCES `permissions` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_up_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Index complémentaires (migration 001)
-ALTER TABLE login_attempts ADD INDEX idx_login_attempts_email_success_at (email, success, attempted_at);
-ALTER TABLE stays ADD INDEX idx_stays_hotel_room_status (hotel_id, room_id, status);
-ALTER TABLE clients ADD INDEX idx_clients_hotel_phone (hotel_id, phone);
 
 SET FOREIGN_KEY_CHECKS=1;

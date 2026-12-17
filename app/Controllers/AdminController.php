@@ -99,12 +99,29 @@ class AdminController extends Controller
 
         $latestHotels = $pdo->query("SELECT * FROM hotels ORDER BY created_at DESC LIMIT 5")->fetchAll(\PDO::FETCH_ASSOC);
 
+        $saasMrr = (float) $pdo->query("
+            SELECT COALESCE(SUM(CASE WHEN s.billing_interval = 'yearly' THEN p.price_yearly / 12 ELSE p.price_monthly END), 0)
+            FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+            WHERE s.status = 'active' AND (s.current_period_end IS NULL OR s.current_period_end > NOW())
+        ")->fetchColumn();
+        $saasTrials = (int) $pdo->query("SELECT COUNT(*) FROM subscriptions WHERE status = 'trial' AND (trial_ends_at IS NULL OR trial_ends_at > NOW())")->fetchColumn();
+        $saasPastDue = (int) $pdo->query("SELECT COUNT(*) FROM subscriptions WHERE status = 'past_due'")->fetchColumn();
+        $saasExpiring = (int) $pdo->query("
+            SELECT COUNT(*) FROM subscriptions
+            WHERE (status = 'trial' AND trial_ends_at BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL 7 DAY))
+               OR (status = 'active' AND current_period_end BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL 7 DAY))
+        ")->fetchColumn();
+
         View::renderWithLayout('admin/dashboard', 'admin', [
             'totalHotels' => $totalHotels,
             'activeHotels' => $activeHotels,
             'totalUsers' => $totalUsers,
             'totalRooms' => $totalRooms,
-            'latestHotels' => $latestHotels
+            'latestHotels' => $latestHotels,
+            'saasMrr' => $saasMrr,
+            'saasTrials' => $saasTrials,
+            'saasPastDue' => $saasPastDue,
+            'saasExpiring' => $saasExpiring,
         ]);
     }
 
@@ -209,6 +226,25 @@ class AdminController extends Controller
                 ':hotel_name' => substr($hotelName, 0, 100),
                 ':e' => $adminEmail,
                 ':p' => password_hash($adminPassword, PASSWORD_DEFAULT),
+            ]);
+
+            // Abonnement d'essai gratuit de 14 jours (forfait Pro)
+            $stmt = $pdo->prepare("SELECT id FROM plans WHERE is_active = 1 ORDER BY CASE WHEN code = 'pro' THEN 0 ELSE 1 END, sort_order, id LIMIT 1");
+            $stmt->execute();
+            $trialPlanId = $stmt->fetchColumn();
+            if ($trialPlanId === false) {
+                throw new \RuntimeException('Aucun forfait actif configuré pour la période d\'essai.');
+            }
+            $trialEndsAt = date('Y-m-d H:i:s', strtotime('+14 days'));
+            $stmt = $pdo->prepare("
+                INSERT INTO subscriptions (hotel_id, plan_id, status, billing_interval, started_at, current_period_start, trial_ends_at, created_by)
+                VALUES (:h, :p, 'trial', 'monthly', NOW(), NOW(), :trial_end, :creator)
+            ");
+            $stmt->execute([
+                ':h' => $hotelId,
+                ':p' => (int) $trialPlanId,
+                ':trial_end' => $trialEndsAt,
+                ':creator' => Auth::id(),
             ]);
 
             $pdo->commit();
@@ -421,6 +457,11 @@ class AdminController extends Controller
         }
         if ($this->emailTaken($email)) {
             Session::flash('error', 'Cet email est déjà utilisé.');
+            $this->redirect(Env::get('APP_URL') . '/admin/users');
+        }
+        $limitError = \App\Core\Subscription::userLimitError($hotelId);
+        if ($limitError !== null) {
+            Session::flash('error', $limitError);
             $this->redirect(Env::get('APP_URL') . '/admin/users');
         }
 

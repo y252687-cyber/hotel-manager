@@ -46,6 +46,22 @@
     </div>
 </div>
 
+<div class="kpi-grid" style="margin-top: 1.5rem;">
+    <div class="kpi-card" style="background:#fff;border:1px solid #E2E8F0;">
+        <div class="kpi-content"><span class="kpi-label" style="color:#64748B;">Revenu mensuel récurrent</span><strong class="kpi-value" style="color:#059669;"><?= number_format($saasMrr ?? 0, 0, ',', ' ') ?> FCFA</strong></div>
+    </div>
+    <div class="kpi-card" style="background:#fff;border:1px solid #E2E8F0;">
+        <div class="kpi-content"><span class="kpi-label" style="color:#64748B;">Essais en cours</span><strong class="kpi-value" style="color:#101D35;"><?= (int) ($saasTrials ?? 0) ?></strong></div>
+    </div>
+    <div class="kpi-card" style="background:#fff;border:1px solid #E2E8F0;">
+        <div class="kpi-content"><span class="kpi-label" style="color:#64748B;">Impayés (grâce)</span><strong class="kpi-value" style="color:#D97706;"><?= (int) ($saasPastDue ?? 0) ?></strong></div>
+    </div>
+    <div class="kpi-card" style="background:#fff;border:1px solid #E2E8F0;">
+        <div class="kpi-content"><span class="kpi-label" style="color:#64748B;">Expirent sous 7 jours</span><strong class="kpi-value" style="color:#DC2626;"><?= (int) ($saasExpiring ?? 0) ?></strong></div>
+    </div>
+</div>
+<p style="margin-top:.75rem;"><a href="<?= $appUrl ?>/admin/subscriptions" class="btn-link">Gérer les abonnements →</a></p>
+
 <div class="panel" style="margin-top: 2rem;">
     <div class="panel-header">
         <h3>Derniers établissements ajoutés</h3>

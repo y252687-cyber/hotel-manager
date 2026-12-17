@@ -99,6 +99,13 @@ $isActive = function(string $path) use ($currentPath) {
             </a>
             <?php endif; ?>
 
+            <?php if (\App\Core\Permission::can('billing.view')): ?>
+            <a href="<?= $appUrl ?>/billing" class="nav-item <?= $isActive('/billing') ? 'active' : '' ?>">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                <span>Abonnement</span>
+            </a>
+            <?php endif; ?>
+
             <?php if (\App\Core\Permission::can('settings.edit')): ?>
             <a href="<?= $appUrl ?>/settings" class="nav-item <?= $isActive('/settings') ? 'active' : '' ?>">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-3a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h3c.6 0 1.1-.2 1.51-1a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v3c0 .6.2 1.1 1 1.51 1 .5 2.19.32 3.19 0l.06-.06a2 2 0 1 1-2.83 2.83Z"></path></svg>

@@ -6,6 +6,17 @@ hôtels, et au personnel de chaque hôtel (selon son rôle) de gérer au quotidi
 clients, séjours à l'heure (« passage ») ou à la nuitée, réservations,
 chambres et catégories, encaissements avec reçus PDF, dépenses et rapports.
 
+## Modèle SaaS (abonnement)
+
+Chaque hôtel créé par le Super Admin démarre avec un **essai gratuit de 14 jours**
+(forfait Pro). Le Super Admin active ou renouvelle ensuite l'abonnement depuis
+**Administration → Abonnements** (forfait, durée, moyen de paiement et référence
+saisis manuellement — paiement en ligne automatisé à brancher ensuite).
+À l'échéance, l'hôtel passe en « impayé » avec **7 jours de grâce**, puis est
+**suspendu** (connexion refusée, données conservées). Les limites du forfait
+(nombre de chambres et d'utilisateurs actifs) sont appliquées automatiquement.
+L'admin de l'hôtel consulte son forfait et son historique via **Abonnement**.
+
 ## Rôles
 
 | Rôle | Accès |
@@ -36,10 +47,11 @@ sur chaque route. Un hôtel suspendu ne peut plus se connecter.
 
 2. Créer la base de données (deux façons) :
    - **Installation neuve** : importer `database/schema.sql`, puis `database/seed.sql`
-     (rôles et permissions de référence).
-   - **Base existante antérieure** : appliquer
-     `database/migrations/001_fix_pending_status_and_payment_reference.sql`
-     une seule fois.
+     (rôles, permissions et forfaits de référence).
+   - **Base existante antérieure** : appliquer dans l'ordre, une seule fois,
+     `database/migrations/001_fix_pending_status_and_payment_reference.sql` puis
+     `database/migrations/002_saas_subscriptions.sql`, **avant** de déployer le code
+     (l'accès des hôtels est conditionné à la présence d'un abonnement valide).
 
 3. Copier la configuration et l'adapter (ne jamais committer `.env`) :
 

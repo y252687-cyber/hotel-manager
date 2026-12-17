@@ -12,6 +12,7 @@ use App\Core\Database;
 use App\Core\View;
 use App\Models\Room;
 use App\Models\RoomCategory;
+use App\Core\Subscription;
 
 class RoomController extends Controller
 {
@@ -105,6 +106,12 @@ class RoomController extends Controller
         }
 
         $data['hotel_id'] = Auth::hotelId();
+
+        $limitError = Subscription::roomLimitError((int) $data['hotel_id']);
+        if ($limitError !== null) {
+            Session::flash('error', $limitError);
+            $this->redirect(Env::get('APP_URL') . '/rooms/create');
+        }
 
         try {
             Room::create($data);

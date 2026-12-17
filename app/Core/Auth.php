@@ -26,8 +26,10 @@ class Auth
             return false;
         }
 
-        // Un hôtel suspendu/désactivé ne peut plus se connecter
-        if ((int) ($user['role_id'] ?? 0) !== 1 && !self::hotelIsActive($user['hotel_id'] ?? null)) {
+        // Un hôtel suspendu/désactivé ou sans abonnement valide ne peut plus se connecter
+        if ((int) ($user['role_id'] ?? 0) !== 1
+            && (!self::hotelIsActive($user['hotel_id'] ?? null)
+                || !Subscription::allowsHotel((int) $user['hotel_id']))) {
             self::logAttempt($email, false);
             return false;
         }
@@ -125,7 +127,9 @@ class Auth
             self::logout();
             return false;
         }
-        if ((int) ($user['role_id'] ?? 0) !== 1 && !self::hotelIsActive($user['hotel_id'] ?? null)) {
+        if ((int) ($user['role_id'] ?? 0) !== 1
+            && (!self::hotelIsActive($user['hotel_id'] ?? null)
+                || !Subscription::allowsHotel((int) $user['hotel_id']))) {
             self::logout();
             return false;
         }

@@ -47,6 +47,14 @@ $isActive = function(string $path) use ($currentPath) {
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
                 <span>Utilisateurs</span>
             </a>
+            <a href="<?= $appUrl ?>/admin/subscriptions" class="nav-item <?= $isActive('/admin/subscriptions') ? 'active' : '' ?>" style="<?= $isActive('/admin/subscriptions') ? 'background: #2563EB;' : '' ?>">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                <span>Abonnements</span>
+            </a>
+            <a href="<?= $appUrl ?>/admin/plans" class="nav-item <?= $isActive('/admin/plans') ? 'active' : '' ?>" style="<?= $isActive('/admin/plans') ? 'background: #2563EB;' : '' ?>">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41 11 3H4v7l9.59 9.59a2 2 0 0 0 2.82 0l4.18-4.18a2 2 0 0 0 0-2.82z"></path><circle cx="7.5" cy="7.5" r="1" fill="currentColor"></circle></svg>
+                <span>Forfaits</span>
+            </a>
         </nav>
     </aside>
 

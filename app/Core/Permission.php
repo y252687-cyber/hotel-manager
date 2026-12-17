@@ -41,6 +41,8 @@ class Permission
         'settings.manage'    => [2],
         'settings.edit'      => [2],
         'users.manage'       => [2],
+        'subscriptions.manage' => [],
+        'billing.view'       => [2],
     ];
 
     public static function can(string $permission): bool

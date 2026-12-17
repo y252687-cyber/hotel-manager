@@ -1,123 +1,150 @@
--- HotelManager — données de référence (rôles et permissions)
--- À importer après schema.sql. Ne contient aucun utilisateur ni donnée métier.
+-- HotelManager — données de référence (rôles, permissions, forfaits)
+-- À utiliser avec database/schema.sql (base neuve).
 
 SET FOREIGN_KEY_CHECKS=0;
 
-DELETE FROM `roles`;
-INSERT INTO `roles` (`id`,`name`,`description`,`created_at`) VALUES ('1','Super Admin','Accès total','2026-11-26 14:52:52');
-INSERT INTO `roles` (`id`,`name`,`description`,`created_at`) VALUES ('2','Admin Hôtel','Gestionnaire d\'un hôtel','2026-11-26 14:52:52');
-INSERT INTO `roles` (`id`,`name`,`description`,`created_at`) VALUES ('3','Gestionnaire','Gestion opérationnelle','2026-11-26 14:52:52');
-INSERT INTO `roles` (`id`,`name`,`description`,`created_at`) VALUES ('4','Réceptionniste','Réservations et clients','2026-11-26 14:52:52');
-INSERT INTO `roles` (`id`,`name`,`description`,`created_at`) VALUES ('5','Comptable','Finances et rapports','2026-11-26 14:52:52');
-
-DELETE FROM `permissions`;
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('1','dashboard.view','Voir le tableau de bord','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('2','rooms.view','Voir les chambres','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('3','rooms.create','Créer une chambre','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('4','rooms.edit','Modifier une chambre','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('5','rooms.delete','Supprimer une chambre','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('6','categories.view','Voir les catégories','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('7','categories.manage','Gérer les catégories','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('8','clients.view','Voir les clients','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('9','clients.manage','Gérer les clients','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('10','stays.view','Voir les séjours','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('11','stays.create','Créer un séjour','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('12','stays.checkout','Clôturer un séjour','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('13','reservations.view','Voir les réservations','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('14','reservations.manage','Gérer les réservations','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('15','payments.view','Voir les paiements','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('16','payments.create','Encaisser','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('17','expenses.view','Voir les dépenses','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('18','expenses.create','Enregistrer une dépense','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('19','reports.view','Voir les rapports','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('20','settings.edit','Modifier les paramètres','2026-11-26 14:52:52');
-INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES ('21','users.manage','Gérer les utilisateurs','2026-11-26 14:52:52');
-
 DELETE FROM `role_permissions`;
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','1');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','2');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','3');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','4');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','5');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','6');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','7');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','8');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','9');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','10');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','11');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','12');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','13');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','14');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','15');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','16');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','17');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','18');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','19');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','20');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('1','21');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','1');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','2');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','3');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','4');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','5');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','6');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','7');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','8');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','9');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','10');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','11');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','12');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','13');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','14');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','15');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','16');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','17');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','18');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','19');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','20');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('2','21');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('3','1');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('3','2');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('3','4');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('3','6');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('3','8');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('3','9');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('3','10');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('3','11');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('3','12');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('3','13');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('3','14');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('3','15');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('3','16');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('3','19');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('4','1');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('4','2');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('4','4');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('4','8');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('4','9');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('4','10');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('4','11');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('4','12');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('4','13');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('4','14');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('4','15');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('4','16');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('5','1');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('5','15');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('5','17');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('5','18');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES ('5','19');
+DELETE FROM `permissions`;
+DELETE FROM `roles`;
+DELETE FROM `plans`;
 
--- Permissions granulaires complémentaires (migration 001, incluses pour une installation neuve)
-INSERT INTO `permissions` (`id`,`code`,`description`) VALUES ('22','stays.extend','Prolonger un séjour');
-INSERT INTO `permissions` (`id`,`code`,`description`) VALUES ('23','stays.cancel','Annuler un séjour en attente');
-INSERT INTO `permissions` (`id`,`code`,`description`) VALUES ('24','reservations.checkin','Enregistrer une arrivée de réservation');
-INSERT INTO `permissions` (`id`,`code`,`description`) VALUES ('25','clients.create','Créer un client');
-INSERT INTO `permissions` (`id`,`code`,`description`) VALUES ('26','clients.edit','Modifier un client');
-INSERT INTO `permissions` (`id`,`code`,`description`) VALUES ('27','clients.delete','Supprimer un client');
-INSERT INTO `permissions` (`id`,`code`,`description`) VALUES ('28','settings.manage','Gérer les paramètres de l''hôtel');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) SELECT 2, id FROM `permissions` WHERE `code` IN ('stays.extend','stays.cancel','reservations.checkin','clients.create','clients.edit','clients.delete','settings.manage');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) SELECT 3, id FROM `permissions` WHERE `code` IN ('stays.extend','stays.cancel','reservations.checkin','clients.create','clients.edit');
-INSERT INTO `role_permissions` (`role_id`,`permission_id`) SELECT 4, id FROM `permissions` WHERE `code` IN ('stays.extend','stays.cancel','reservations.checkin','clients.create','clients.edit');
+INSERT INTO `roles` (`id`,`name`,`description`,`created_at`) VALUES
+('1','Super Admin','Accès total','2026-11-26 14:52:52'),
+('2','Admin Hôtel','Gestionnaire d\'un hôtel','2026-11-26 14:52:52'),
+('3','Gestionnaire','Gestion opérationnelle','2026-11-26 14:52:52'),
+('4','Réceptionniste','Réservations et clients','2026-11-26 14:52:52'),
+('5','Comptable','Finances et rapports','2026-11-26 14:52:52');
+
+INSERT INTO `permissions` (`id`,`code`,`description`,`created_at`) VALUES
+('1','dashboard.view','Voir le tableau de bord','2026-11-26 14:52:52'),
+('2','rooms.view','Voir les chambres','2026-11-26 14:52:52'),
+('3','rooms.create','Créer une chambre','2026-11-26 14:52:52'),
+('4','rooms.edit','Modifier une chambre','2026-11-26 14:52:52'),
+('5','rooms.delete','Supprimer une chambre','2026-11-26 14:52:52'),
+('6','categories.view','Voir les catégories','2026-11-26 14:52:52'),
+('7','categories.manage','Gérer les catégories','2026-11-26 14:52:52'),
+('8','clients.view','Voir les clients','2026-11-26 14:52:52'),
+('9','clients.manage','Gérer les clients','2026-11-26 14:52:52'),
+('10','stays.view','Voir les séjours','2026-11-26 14:52:52'),
+('11','stays.create','Créer un séjour','2026-11-26 14:52:52'),
+('12','stays.checkout','Clôturer un séjour','2026-11-26 14:52:52'),
+('13','reservations.view','Voir les réservations','2026-11-26 14:52:52'),
+('14','reservations.manage','Gérer les réservations','2026-11-26 14:52:52'),
+('15','payments.view','Voir les paiements','2026-11-26 14:52:52'),
+('16','payments.create','Encaisser','2026-11-26 14:52:52'),
+('17','expenses.view','Voir les dépenses','2026-11-26 14:52:52'),
+('18','expenses.create','Enregistrer une dépense','2026-11-26 14:52:52'),
+('19','reports.view','Voir les rapports','2026-11-26 14:52:52'),
+('20','settings.edit','Modifier les paramètres','2026-11-26 14:52:52'),
+('21','users.manage','Gérer les utilisateurs','2026-11-26 14:52:52'),
+('22','stays.extend','Prolonger un séjour','2026-12-16 10:32:01'),
+('23','stays.cancel','Annuler un séjour en attente','2026-12-16 10:32:01'),
+('24','reservations.checkin','Enregistrer une arrivée de réservation','2026-12-16 10:32:01'),
+('25','clients.create','Créer un client','2026-12-16 10:32:01'),
+('26','clients.edit','Modifier un client','2026-12-16 10:32:01'),
+('27','clients.delete','Supprimer un client','2026-12-16 10:32:01'),
+('28','settings.manage','Gérer les paramètres de l\'hôtel','2026-12-16 10:32:01'),
+('29','subscriptions.manage','Gérer les abonnements SaaS (Super Admin)','2026-12-16 10:43:06'),
+('30','billing.view','Voir l\'abonnement de l\'hôtel','2026-12-16 10:43:06');
+
+INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES
+('1','1'),
+('1','2'),
+('1','3'),
+('1','4'),
+('1','5'),
+('1','6'),
+('1','7'),
+('1','8'),
+('1','9'),
+('1','10'),
+('1','11'),
+('1','12'),
+('1','13'),
+('1','14'),
+('1','15'),
+('1','16'),
+('1','17'),
+('1','18'),
+('1','19'),
+('1','20'),
+('1','21'),
+('1','29'),
+('1','30'),
+('2','1'),
+('2','2'),
+('2','3'),
+('2','4'),
+('2','5'),
+('2','6'),
+('2','7'),
+('2','8'),
+('2','9'),
+('2','10'),
+('2','11'),
+('2','12'),
+('2','13'),
+('2','14'),
+('2','15'),
+('2','16'),
+('2','17'),
+('2','18'),
+('2','19'),
+('2','20'),
+('2','21'),
+('2','22'),
+('2','23'),
+('2','24'),
+('2','25'),
+('2','26'),
+('2','27'),
+('2','28'),
+('2','30'),
+('3','1'),
+('3','2'),
+('3','4'),
+('3','6'),
+('3','8'),
+('3','9'),
+('3','10'),
+('3','11'),
+('3','12'),
+('3','13'),
+('3','14'),
+('3','15'),
+('3','16'),
+('3','19'),
+('3','22'),
+('3','23'),
+('3','24'),
+('3','25'),
+('3','26'),
+('4','1'),
+('4','2'),
+('4','4'),
+('4','8'),
+('4','9'),
+('4','10'),
+('4','11'),
+('4','12'),
+('4','13'),
+('4','14'),
+('4','15'),
+('4','16'),
+('4','22'),
+('4','23'),
+('4','24'),
+('4','25'),
+('4','26'),
+('5','1'),
+('5','15'),
+('5','17'),
+('5','18'),
+('5','19');
+
+INSERT INTO `plans` (`id`,`code`,`name`,`description`,`price_monthly`,`price_yearly`,`currency`,`max_rooms`,`max_users`,`is_active`,`sort_order`,`created_at`,`updated_at`) VALUES
+('1','starter','Starter','Petite établissement, fonctions essentielles',15000.00,150000.00,'FCFA',10,3,1,1,'2026-12-16 10:43:06','2026-12-16 11:07:03'),
+('2','pro','Pro','Établissement en croissance, gestion complète',35000.00,350000.00,'FCFA',30,10,1,2,'2026-12-16 10:43:06','2026-12-16 11:07:03'),
+('3','business','Business','Groupes et grands établissements, limites illimitées',75000.00,750000.00,'FCFA',NULL,NULL,1,3,'2026-12-16 10:43:06','2026-12-16 11:07:03');
 
 SET FOREIGN_KEY_CHECKS=1;

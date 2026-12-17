@@ -63,6 +63,9 @@ $router->post('/expenses', 'ExpenseController@store', 'expenses.create');
 $router->get('/revenues', 'ReportController@revenues', 'reports.view');
 $router->get('/reports', 'ReportController@index', 'reports.view');
 
+// Abonnement de l'hôtel (admin hôtel)
+$router->get('/billing', 'BillingController@index', 'billing.view');
+
 // Paramètres
 $router->get('/settings', 'SettingsController@index', 'settings.edit');
 $router->post('/settings', 'SettingsController@update', 'settings.edit');
@@ -80,3 +83,10 @@ $router->post('/admin/hotels/{id}/toggle', 'AdminController@toggleHotel', 'users
 $router->get('/admin/hotels/{id}/edit', 'AdminController@editHotel', 'users.manage');
 $router->post('/admin/hotels/{id}/update', 'AdminController@updateHotel', 'users.manage');
 $router->post('/admin/hotels/{id}/delete', 'AdminController@deleteHotel', 'users.manage');
+
+// SaaS : abonnements et forfaits (Super Admin uniquement)
+$router->get('/admin/subscriptions', 'SubscriptionController@index', 'subscriptions.manage');
+$router->post('/admin/subscriptions/{hotelId}/activate', 'SubscriptionController@activate', 'subscriptions.manage');
+$router->post('/admin/subscriptions/{hotelId}/cancel', 'SubscriptionController@cancel', 'subscriptions.manage');
+$router->get('/admin/plans', 'SubscriptionController@plans', 'subscriptions.manage');
+$router->post('/admin/plans/{id}/update', 'SubscriptionController@updatePlan', 'subscriptions.manage');
