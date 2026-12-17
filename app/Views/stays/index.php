@@ -101,16 +101,16 @@ $appUrl = \App\Core\Env::get('APP_URL');
                     
                     <div class="room-card-actions" style="display: flex; flex-direction: column; gap: 0.5rem;">
                         <?php if ($isPending): ?>
-                            <a href="<?= $appUrl ?>/stays/<?= (int) $s['id'] ?>/pay" class="btn btn-primary" style="width: 100%; background: var(--hm-orange);">Encaisser pour démarrer</a>
+                            <a href="<?= $appUrl ?>/stays/<?= (int) $s['id'] ?>/pay" class="btn btn-primary" style="width: 100%;">Encaisser pour démarrer</a>
                             <form method="POST" action="<?= $appUrl ?>/stays/<?= (int) $s['id'] ?>/cancel" onsubmit="return confirm('Annuler ce séjour en attente ?');">
                                 <?= \App\Core\Csrf::field() ?>
                                 <button type="submit" class="btn btn-secondary" style="width: 100%;">Annuler le séjour</button>
                             </form>
                         <?php else: ?>
-                            <button type="button" class="btn btn-secondary" onclick="openExtendModal(<?= (int) $s['id'] ?>, <?= (float) ($s['room_price_per_hour'] ?? 0) ?>)" style="width: 100%;">+1 Heure</button>
+                            <button type="button" class="btn btn-secondary" onclick="openExtendModal(<?= (int) $s['id'] ?>, <?= (float) ($s['room_price_per_hour'] ?? 0) ?>, <?= (float) ($s['room_price_per_night'] ?? 0) ?>)" style="width: 100%;">Prolonger</button>
                             <div style="display: flex; gap: 0.5rem; width: 100%;">
                                 <?php if ($balance > 0): ?>
-                                    <a href="<?= $appUrl ?>/stays/<?= (int) $s['id'] ?>/pay" class="btn btn-primary" style="flex: 1; background: var(--hm-blue);">Encaisser extra</a>
+                                    <a href="<?= $appUrl ?>/stays/<?= (int) $s['id'] ?>/pay" class="btn btn-primary" style="flex: 1;">Encaisser extra</a>
                                 <?php endif; ?>
                                 <form method="POST" action="<?= $appUrl ?>/stays/<?= (int) $s['id'] ?>/checkout" style="flex: 1;" onsubmit="return confirm('Clôturer ce séjour ?');">
                                     <?= \App\Core\Csrf::field() ?>
@@ -124,22 +124,48 @@ $appUrl = \App\Core\Env::get('APP_URL');
         </div>
         
         <!-- Modale de prolongation -->
-        <div id="extendModal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.5); z-index:2000; align-items:center; justify-content:center;">
-            <div style="background:white; padding:2rem; border-radius:14px; max-width:400px; width:90%;">
+        <div id="extendModal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(16,24,40,0.5); z-index:2000; align-items:center; justify-content:center;">
+            <div style="background:white; padding:1.5rem; border-radius:8px; max-width:420px; width:92%;">
                 <h3 style="margin-bottom:1rem;">Prolonger le séjour</h3>
+                <p class="text-muted" style="margin-bottom:1rem;">Le client est déjà dans la chambre : la prolongation est calculée au tarif de la chambre et réglée selon votre forfait.</p>
                 <form method="POST" id="extendForm" action="">
                     <?= \App\Core\Csrf::field() ?>
                     <div class="form-group">
-                        <label>Nombre d'heures supplémentaires</label>
-                        <input type="number" name="extra_hours" id="extraHours" value="1" min="1">
+                        <label>Unité de prolongation</label>
+                        <select name="unit" id="extendUnit">
+                            <option value="hours">Heures supplémentaires</option>
+                            <option value="days">Nuitée(s) / jour(s)</option>
+                        </select>
                     </div>
                     <div class="form-group">
-                        <label>Montant supplémentaire (FCFA) — tarif horaire de la chambre</label>
-                        <input type="number" id="extraAmount" value="0" readonly>
+                        <label>Quantité</label>
+                        <input type="number" name="qty" id="extendQty" value="1" min="1" required>
                     </div>
+                    <div class="form-group">
+                        <label>Montant de la prolongation</label>
+                        <div id="extendAmountDisplay" style="font-weight:700; font-size:1.1rem; color:var(--hm-blue-night);">—</div>
+                    </div>
+                    <?php if (!empty($canExtendBilling)): ?>
+                    <div class="form-group">
+                        <label>Moyen de paiement (encaissement immédiat)</label>
+                        <select name="method" required>
+                            <option value="cash">Espèces</option>
+                            <option value="mobile_money">Mobile Money</option>
+                            <option value="transfer">Virement</option>
+                            <option value="card">Carte bancaire</option>
+                            <option value="other">Autre</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Référence (optionnel)</label>
+                        <input type="text" name="reference" maxlength="100" placeholder="N° de transaction, reçu…">
+                    </div>
+                    <?php else: ?>
+                    <p class="text-muted" style="margin-bottom:1rem;">Ce montant sera ajouté au solde du séjour et réglé par le client au départ.</p>
+                    <?php endif; ?>
                     <div class="form-actions" style="margin-top:1rem; padding-top:1rem;">
                         <button type="button" class="btn btn-secondary" onclick="closeExtendModal()">Annuler</button>
-                        <button type="submit" class="btn btn-primary">Valider</button>
+                        <button type="submit" class="btn btn-primary">Valider la prolongation</button>
                     </div>
                 </form>
             </div>
@@ -147,17 +173,36 @@ $appUrl = \App\Core\Env::get('APP_URL');
 
         <script>
             let extendPriceHour = 0;
-            function openExtendModal(id, priceHour) {
+            let extendPriceNight = 0;
+            function extendCompute() {
+                const unit = document.getElementById('extendUnit').value;
+                const qty = parseInt(document.getElementById('extendQty').value || '1', 10) || 0;
+                let amount = 0;
+                if (unit === 'days') {
+                    amount = qty * (extendPriceNight > 0 ? extendPriceNight : 24 * extendPriceHour);
+                } else {
+                    amount = qty * extendPriceHour;
+                }
+                const disp = document.getElementById('extendAmountDisplay');
+                disp.textContent = amount > 0
+                    ? amount.toLocaleString('fr-FR') + ' FCFA'
+                    : 'Tarif non configuré pour cette chambre';
+                disp.style.color = amount > 0 ? 'var(--hm-blue-night)' : 'var(--hm-red)';
+                return amount;
+            }
+            function openExtendModal(id, priceHour, priceNight) {
                 extendPriceHour = priceHour || 0;
+                extendPriceNight = priceNight || 0;
                 document.getElementById('extendForm').action = '<?= $appUrl ?>/stays/' + id + '/extend';
                 document.getElementById('extendModal').style.display = 'flex';
-                document.getElementById('extraHours').value = 1;
-                document.getElementById('extraAmount').value = extendPriceHour;
+                document.getElementById('extendQty').value = 1;
+                document.getElementById('extendUnit').value = 'hours';
+                extendCompute();
             }
             document.addEventListener('DOMContentLoaded', function () {
-                const h = document.getElementById('extraHours');
-                if (h) h.addEventListener('input', function () {
-                    document.getElementById('extraAmount').value = extendPriceHour * (parseInt(this.value || '1', 10) || 0);
+                ['extendUnit', 'extendQty'].forEach(function (id) {
+                    const el = document.getElementById(id);
+                    if (el) el.addEventListener('input', extendCompute);
                 });
             });
             function closeExtendModal() {

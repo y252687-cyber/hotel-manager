@@ -10,6 +10,9 @@ $methodLabels = ['cash' => 'Espèces', 'transfer' => 'Virement', 'mobile_money' 
     </div>
 </div>
 
+<?php if (!empty($success)): ?><div class="alert alert-success"><?= htmlspecialchars($success) ?></div><?php endif; ?>
+<?php if (!empty($error)): ?><div class="alert alert-danger"><?= htmlspecialchars($error) ?></div><?php endif; ?>
+
 <?php if (!$subscription): ?>
     <div class="alert alert-danger">Aucun abonnement actif pour votre établissement. Contactez immédiatement l'administrateur de la plateforme.</div>
 <?php else: ?>
@@ -45,6 +48,25 @@ $methodLabels = ['cash' => 'Espèces', 'transfer' => 'Virement', 'mobile_money' 
             <span class="kpi-label">Utilisateurs actifs</span>
             <strong class="kpi-value"><?= (int) $userUsage ?> <?= $subscription['max_users'] !== null ? '/ ' . (int) $subscription['max_users'] : '(illimité)' ?></strong>
         </div></div>
+    </div>
+
+    <div class="panel" style="margin-top:1.25rem;">
+        <div class="panel-header">
+            <h3>Fonctionnalités de votre forfait</h3>
+            <?php if (!empty($canDailyReport)): ?>
+            <form method="POST" action="<?= $appUrl ?>/billing/report">
+                <?= \App\Core\Csrf::field() ?>
+                <button type="submit" class="btn btn-primary">Envoyer le rapport du jour au propriétaire</button>
+            </form>
+            <?php endif; ?>
+        </div>
+        <?php if (empty($features)): ?>
+            <p class="text-muted">Votre forfait actuel ne comprend aucune fonctionnalité avancée. Pour évoluer (rapport quotidien du propriétaire, prolongation encaissée immédiatement, exports CSV…), contactez l'administrateur de la plateforme.</p>
+        <?php else: ?>
+            <ul style="margin-left:1.2rem; line-height:1.7;">
+                <?php foreach ($features as $f): ?><li><?= htmlspecialchars($featureCatalog[$f] ?? $f) ?></li><?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
     </div>
 
     <div class="alert alert-info">

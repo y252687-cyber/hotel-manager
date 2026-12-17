@@ -12,7 +12,7 @@ class Subscription
     {
         $stmt = Database::getInstance()->prepare("
             SELECT s.*, p.code AS plan_code, p.name AS plan_name, p.price_monthly, p.price_yearly,
-                   p.currency, p.max_rooms, p.max_users, p.is_active AS plan_is_active
+                   p.currency, p.max_rooms, p.max_users, p.is_active AS plan_is_active, p.features AS plan_features
             FROM subscriptions s
             JOIN plans p ON p.id = s.plan_id
             WHERE s.hotel_id = :hid LIMIT 1
@@ -128,6 +128,42 @@ class Subscription
             return "Limite du forfait {$sub['plan_name']} atteinte : maximum " . (int) $sub['max_users'] . " utilisateurs actifs. Contactez votre administrateur pour évoluer.";
         }
         return null;
+    }
+
+    /** Catalogue des fonctionnalités des forfaits (clé => libellé). */
+    public const FEATURES = [
+        'daily_owner_report'  => 'Rapport quotidien du propriétaire (e-mail)',
+        'weekly_owner_report' => 'Rapport hebdomadaire du propriétaire (e-mail)',
+        'stay_extend_billing' => 'Prolongation de séjour encaissée immédiatement (paiement + reçu)',
+        'exports_csv'         => 'Export CSV des paiements',
+        'advanced_reports'    => 'Rapports détaillés par moyen de paiement',
+        'priority_support'    => 'Support prioritaire',
+    ];
+
+    /** Fonctionnalités activées du forfait d'un abonnement (clés valides uniquement). */
+    public static function featuresOf(?array $sub): array
+    {
+        if (!$sub || empty($sub['plan_features'])) {
+            return [];
+        }
+        $decoded = is_array($sub['plan_features'])
+            ? $sub['plan_features']
+            : json_decode((string) $sub['plan_features'], true);
+        if (!is_array($decoded)) {
+            return [];
+        }
+        return array_values(array_intersect($decoded, array_keys(self::FEATURES)));
+    }
+
+    /** L'hôtel bénéficie-t-il de la fonctionnalité demandée ? Fail-closed. */
+    public static function planFeature(int $hotelId, string $key): bool
+    {
+        try {
+            return in_array($key, self::featuresOf(self::current($hotelId)), true);
+        } catch (\Throwable $e) {
+            error_log('[subscription] planFeature check failed: ' . $e->getMessage());
+            return false;
+        }
     }
 
     public static function statusLabel(string $status): string

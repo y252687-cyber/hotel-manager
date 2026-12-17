@@ -12,7 +12,7 @@
 
 <div class="table-container">
     <table class="data-table">
-        <thead><tr><th>Code</th><th>Nom</th><th>Description</th><th>Prix / mois</th><th>Prix / an</th><th>Max chambres</th><th>Max utilisateurs</th><th>Ordre</th><th>Actif</th><th></th></tr></thead>
+        <thead><tr><th>Code</th><th>Nom</th><th>Description</th><th>Prix / mois</th><th>Prix / an</th><th>Max chambres</th><th>Max utilisateurs</th><th>Fonctionnalités</th><th>Ordre</th><th>Actif</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($plans as $p): ?>
             <form method="POST" action="<?= $appUrl ?>/admin/plans/<?= (int) $p['id'] ?>/update">
@@ -25,6 +25,12 @@
                 <td data-label="Prix / an"><input type="number" name="price_yearly" min="0" step="1" value="<?= $p['price_yearly'] !== null ? htmlspecialchars((string) (float) $p['price_yearly']) : '' ?>" placeholder="—" style="width:110px;"></td>
                 <td data-label="Max chambres"><input type="number" name="max_rooms" min="1" value="<?= $p['max_rooms'] !== null ? (int) $p['max_rooms'] : '' ?>" placeholder="Illimité" style="width:100px;"></td>
                 <td data-label="Max utilisateurs"><input type="number" name="max_users" min="1" value="<?= $p['max_users'] !== null ? (int) $p['max_users'] : '' ?>" placeholder="Illimité" style="width:110px;"></td>
+                <td data-label="Fonctionnalités">
+                    <?php $feats = json_decode((string) ($p['features'] ?? '[]'), true) ?: []; ?>
+                    <?php foreach (\App\Core\Subscription::FEATURES as $fkey => $flabel): ?>
+                        <label style="display:flex; gap:.35rem; align-items:center; font-size:.8rem; margin:.15rem 0; white-space:nowrap;"><input type="checkbox" name="features[]" value="<?= $fkey ?>" <?= in_array($fkey, $feats, true) ? 'checked' : '' ?>> <?= htmlspecialchars($flabel) ?></label>
+                    <?php endforeach; ?>
+                </td>
                 <td data-label="Ordre"><input type="number" name="sort_order" value="<?= (int) $p['sort_order'] ?>" style="width:70px;"></td>
                 <td data-label="Actif"><input type="checkbox" name="is_active" value="1" <?= (int) $p['is_active'] === 1 ? 'checked' : '' ?>></td>
                 <td data-label="Action"><button type="submit" class="btn btn-primary">Enregistrer</button></td>

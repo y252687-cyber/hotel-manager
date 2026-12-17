@@ -10,7 +10,7 @@ class Stay
     public static function all(int $hotelId, string $filter = 'active'): array
     {
         $pdo = Database::getInstance();
-        $sql = "SELECT s.*, c.first_name, c.last_name, r.number AS room_number, r.price_per_hour AS room_price_per_hour, cat.name AS category_name,
+        $sql = "SELECT s.*, c.first_name, c.last_name, r.number AS room_number, r.price_per_hour AS room_price_per_hour, r.price_per_night AS room_price_per_night, cat.name AS category_name,
                 TIMESTAMPDIFF(MINUTE, NOW(), s.planned_check_out) AS minutes_left
                 FROM stays s
                 JOIN clients c ON c.id = s.client_id

@@ -38,7 +38,7 @@ $router->get('/stays', 'StayController@index', 'stays.view');
 $router->get('/stays/create', 'StayController@create', 'stays.create');
 $router->post('/stays', 'StayController@store', 'stays.create');
 $router->post('/stays/{id}/checkout', 'StayController@checkout', 'stays.checkout');
-$router->post('/stays/{id}/extend', 'StayController@extend', 'stays.create');
+$router->post('/stays/{id}/extend', 'StayController@extend', 'stays.extend');
 $router->post('/stays/{id}/cancel', 'StayController@cancel', 'stays.checkout');
 
 // Paiements & Reçus
@@ -61,10 +61,12 @@ $router->post('/expenses', 'ExpenseController@store', 'expenses.create');
 
 // Recettes & Rapports
 $router->get('/revenues', 'ReportController@revenues', 'reports.view');
+$router->get('/reports/export', 'ReportController@exportCsv', 'reports.view');
 $router->get('/reports', 'ReportController@index', 'reports.view');
 
 // Abonnement de l'hôtel (admin hôtel)
 $router->get('/billing', 'BillingController@index', 'billing.view');
+$router->post('/billing/report', 'BillingController@sendReport', 'billing.view');
 
 // Paramètres
 $router->get('/settings', 'SettingsController@index', 'settings.edit');

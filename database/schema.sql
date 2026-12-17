@@ -115,6 +115,7 @@ CREATE TABLE `plans` (
   `code` varchar(50) NOT NULL,
   `name` varchar(100) NOT NULL,
   `description` varchar(255) DEFAULT NULL,
+  `features` json DEFAULT NULL,
   `price_monthly` decimal(12,2) NOT NULL DEFAULT 0.00,
   `price_yearly` decimal(12,2) DEFAULT NULL,
   `currency` varchar(10) NOT NULL DEFAULT 'FCFA',
@@ -339,6 +340,21 @@ CREATE TABLE `subscription_payments` (
   CONSTRAINT `fk_subpay_plan` FOREIGN KEY (`plan_id`) REFERENCES `plans` (`id`),
   CONSTRAINT `fk_subpay_subscription` FOREIGN KEY (`subscription_id`) REFERENCES `subscriptions` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_subpay_validator` FOREIGN KEY (`validated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `daily_reports`;
+CREATE TABLE `daily_reports` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `hotel_id` int(10) unsigned NOT NULL,
+  `period` enum('daily','weekly') NOT NULL DEFAULT 'daily',
+  `report_date` date NOT NULL,
+  `recipient` varchar(255) NOT NULL,
+  `sent` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_dr_hotel` (`hotel_id`),
+  KEY `idx_dr_date` (`report_date`),
+  CONSTRAINT `fk_dr_hotel` FOREIGN KEY (`hotel_id`) REFERENCES `hotels` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `users`;

@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Core\Csrf;
 use App\Core\Auth;
 use App\Core\Env;
+use App\Core\Subscription;
 use App\Core\View;
 use PDO;
 
@@ -305,6 +306,11 @@ class SubscriptionController extends Controller
         $isActive = ((int) $r->post('is_active', 0)) === 1 ? 1 : 0;
         $sortOrder = (int) $r->post('sort_order', 0);
 
+        $featuresRaw = $r->post('features', []);
+        $features = is_array($featuresRaw)
+            ? array_values(array_intersect($featuresRaw, array_keys(Subscription::FEATURES)))
+            : [];
+
         if ($name === '' || strlen($name) > 100 || strlen($description) > 255
             || $priceMonthly < 0 || ($priceYearly !== null && $priceYearly < 0)
             || ($maxRooms !== null && ($maxRooms < 1 || $maxRooms > 100000))
@@ -315,7 +321,7 @@ class SubscriptionController extends Controller
 
         $stmt = Database::getInstance()->prepare("
             UPDATE plans SET name = :n, description = :d, price_monthly = :pm, price_yearly = :py,
-                   max_rooms = :mr, max_users = :mu, is_active = :ia, sort_order = :so
+                   max_rooms = :mr, max_users = :mu, is_active = :ia, sort_order = :so, features = :feat
             WHERE id = :id
         ");
         $stmt->execute([
@@ -327,6 +333,7 @@ class SubscriptionController extends Controller
             ':mu' => $maxUsers,
             ':ia' => $isActive,
             ':so' => $sortOrder,
+            ':feat' => json_encode($features),
             ':id' => $id,
         ]);
 

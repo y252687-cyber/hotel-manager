@@ -142,9 +142,9 @@ INSERT INTO `role_permissions` (`role_id`,`permission_id`) VALUES
 ('5','18'),
 ('5','19');
 
-INSERT INTO `plans` (`id`,`code`,`name`,`description`,`price_monthly`,`price_yearly`,`currency`,`max_rooms`,`max_users`,`is_active`,`sort_order`,`created_at`,`updated_at`) VALUES
-('1','starter','Starter','Petite établissement, fonctions essentielles',15000.00,150000.00,'FCFA',10,3,1,1,'2026-12-16 10:43:06','2026-12-16 11:07:03'),
-('2','pro','Pro','Établissement en croissance, gestion complète',35000.00,350000.00,'FCFA',30,10,1,2,'2026-12-16 10:43:06','2026-12-16 11:07:03'),
-('3','business','Business','Groupes et grands établissements, limites illimitées',75000.00,750000.00,'FCFA',NULL,NULL,1,3,'2026-12-16 10:43:06','2026-12-16 11:07:03');
+INSERT INTO `plans` (`id`,`code`,`name`,`description`,`features`,`price_monthly`,`price_yearly`,`currency`,`max_rooms`,`max_users`,`is_active`,`sort_order`,`created_at`,`updated_at`) VALUES
+(1,'starter','Starter','Petite établissement, fonctions essentielles','[]',15000.00,150000.00,'FCFA',10,3,1,1,'2026-12-16 10:43:06','2026-12-17 09:22:29'),
+(2,'pro','Pro','Établissement en croissance, gestion complète','[\"daily_owner_report\", \"stay_extend_billing\", \"exports_csv\"]',35000.00,350000.00,'FCFA',30,10,1,2,'2026-12-16 10:43:06','2026-12-17 09:22:29'),
+(3,'business','Business','Groupes et grands établissements, limites illimitées','[\"daily_owner_report\", \"weekly_owner_report\", \"stay_extend_billing\", \"exports_csv\", \"advanced_reports\", \"priority_support\"]',75000.00,750000.00,'FCFA',NULL,NULL,1,3,'2026-12-16 10:43:06','2026-12-17 09:22:29');
 
 SET FOREIGN_KEY_CHECKS=1;

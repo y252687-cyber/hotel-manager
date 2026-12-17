@@ -3,7 +3,9 @@
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\Csrf;
 use App\Core\Database;
+use App\Core\OwnerReport;
 use App\Core\Request;
 use App\Core\Session;
 use App\Core\Auth;
@@ -45,8 +47,36 @@ class BillingController extends Controller
             'roomUsage' => Subscription::roomUsage((int) $hotelId),
             'userUsage' => Subscription::userUsage((int) $hotelId),
             'statusLabel' => $subscription ? Subscription::statusLabel($subscription['status']) : 'Aucun abonnement',
+            'features' => Subscription::featuresOf($subscription),
+            'featureCatalog' => Subscription::FEATURES,
+            'canDailyReport' => $subscription ? Subscription::planFeature((int) $hotelId, 'daily_owner_report') : false,
             'error' => Session::flash('error'),
             'success' => Session::flash('success'),
         ]);
+    }
+
+    /** Envoi immédiat du rapport quotidien au propriétaire (forfait requis). */
+    public function sendReport(Request $r): void
+    {
+        if (!Auth::check()) $this->redirect(Env::get('APP_URL') . '/login');
+        Csrf::check();
+
+        $hotelId = Auth::hotelId();
+        if ($hotelId === null) {
+            $this->redirect(Env::get('APP_URL') . '/admin/dashboard');
+        }
+
+        if (!Subscription::planFeature((int) $hotelId, 'daily_owner_report')) {
+            Session::flash('error', 'Le rapport quotidien du propriétaire n\'est pas inclus dans votre forfait actuel. Contactez l\'administrateur pour évoluer.');
+            $this->redirect(Env::get('APP_URL') . '/billing');
+        }
+
+        $res = OwnerReport::send((int) $hotelId, 'daily', date('Y-m-d'));
+        if (!empty($res['sent'])) {
+            Session::flash('success', 'Rapport quotidien envoyé à ' . $res['recipient'] . '.');
+        } else {
+            Session::flash('error', 'Rapport généré, mais l\'envoi e-mail a échoué' . (!empty($res['recipient']) ? ' vers ' . $res['recipient'] : '') . '. Vérifiez la configuration mail du serveur.');
+        }
+        $this->redirect(Env::get('APP_URL') . '/billing');
     }
 }

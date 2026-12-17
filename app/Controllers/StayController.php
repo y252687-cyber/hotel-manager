@@ -9,6 +9,7 @@ use App\Core\Csrf;
 use App\Core\Auth;
 use App\Core\Env;
 use App\Core\Database;
+use App\Core\Subscription;
 use App\Core\View;
 use App\Models\Stay;
 use PDO;
@@ -48,6 +49,7 @@ class StayController extends Controller
             'clients' => [],
             'rooms'   => [],
             'stay'    => null,
+            'canExtendBilling' => Subscription::planFeature($hotelId, 'stay_extend_billing'),
         ]);
     }
 
@@ -234,11 +236,32 @@ class StayController extends Controller
         Csrf::check();
 
         $hotelId = (int) Auth::hotelId();
-        $hours = (int) $r->post('extra_hours', 1);
-        if ($hours < 1 || $hours > 48) {
-            Session::flash('error', 'Prolongation invalide : 1 à 48 heures maximum.');
+        $unit = (string) $r->post('unit', 'hours');
+        $qty = (int) $r->post('qty', $r->post('extra_hours', 1));
+
+        if (!in_array($unit, ['hours', 'days'], true)
+            || ($unit === 'hours' && ($qty < 1 || $qty > 48))
+            || ($unit === 'days' && ($qty < 1 || $qty > 7))) {
+            Session::flash('error', 'Prolongation invalide : 1 à 48 heures ou 1 à 7 jours maximum.');
             $this->redirect(Env::get('APP_URL') . '/stays');
         }
+
+        // Forfaits avec encaissement immédiat : le client règle la prolongation
+        // sur place (paiement + reçu). Sinon, le montant s'ajoute au solde
+        // et sera réglé au départ.
+        $billing = Subscription::planFeature($hotelId, 'stay_extend_billing');
+        $method = (string) $r->post('method', 'cash');
+        $reference = trim((string) $r->post('reference', ''));
+        if ($billing
+            && (!in_array($method, ['cash', 'transfer', 'mobile_money', 'card', 'other'], true)
+                || strlen($reference) > 100)) {
+            Session::flash('error', 'Moyen de paiement invalide pour la prolongation.');
+            $this->redirect(Env::get('APP_URL') . '/stays');
+        }
+
+        $extraHours = $unit === 'days' ? $qty * 24 : $qty;
+        $receiptId = null;
+        $amount = 0.0;
 
         $pdo = Database::getInstance();
         try {
@@ -251,27 +274,62 @@ class StayController extends Controller
                 throw new \RuntimeException('Seul un séjour actif peut être prolongé.');
             }
 
-            $stmt = $pdo->prepare("SELECT price_per_hour FROM rooms WHERE id = :id AND hotel_id = :hid LIMIT 1");
+            $stmt = $pdo->prepare("SELECT price_per_hour, price_per_night FROM rooms WHERE id = :id AND hotel_id = :hid LIMIT 1");
             $stmt->execute([':id' => $stay['room_id'], ':hid' => $hotelId]);
-            $priceHour = (float) $stmt->fetchColumn();
-            if ($priceHour <= 0) {
-                throw new \RuntimeException('Tarif horaire non configuré pour cette chambre : prolongation impossible.');
+            $room = $stmt->fetch(PDO::FETCH_ASSOC);
+            $priceHour = (float) ($room['price_per_hour'] ?? 0);
+            $priceNight = (float) ($room['price_per_night'] ?? 0);
+
+            // Montant toujours recalculé côté serveur (le montant affiché est indicatif).
+            if ($unit === 'days') {
+                $amount = $qty * ($priceNight > 0 ? $priceNight : 24 * $priceHour);
+            } else {
+                $amount = $qty * $priceHour;
             }
-            $amount = $hours * $priceHour;
+            if ($amount <= 0) {
+                throw new \RuntimeException('Tarif non configuré pour cette chambre : prolongation impossible.');
+            }
 
             $stmt = $pdo->prepare("
                 UPDATE stays
                 SET planned_check_out = DATE_ADD(planned_check_out, INTERVAL :hours HOUR),
                     agreed_rate = agreed_rate + :amount_rate,
+                    paid_amount = paid_amount + :amount_paid,
                     balance = balance + :amount_balance
                 WHERE id = :id AND hotel_id = :hid AND status = 'active'
             ");
-            $stmt->bindValue(':hours', $hours, PDO::PARAM_INT);
+            $stmt->bindValue(':hours', $extraHours, PDO::PARAM_INT);
             $stmt->bindValue(':amount_rate', $amount);
-            $stmt->bindValue(':amount_balance', $amount);
+            $stmt->bindValue(':amount_paid', $billing ? $amount : 0.0);
+            $stmt->bindValue(':amount_balance', $billing ? 0.0 : $amount);
             $stmt->bindValue(':id', $id, PDO::PARAM_INT);
             $stmt->bindValue(':hid', $hotelId, PDO::PARAM_INT);
             $stmt->execute();
+
+            if ($billing) {
+                $stmt = $pdo->prepare("INSERT INTO payments (hotel_id, stay_id, amount, method, reference, paid_at, received_by) VALUES (:hid, :stay_id, :amount, :method, :reference, NOW(), :user_id)");
+                $stmt->bindValue(':hid', $hotelId, PDO::PARAM_INT);
+                $stmt->bindValue(':stay_id', $id, PDO::PARAM_INT);
+                $stmt->bindValue(':amount', $amount);
+                $stmt->bindValue(':method', $method, PDO::PARAM_STR);
+                $stmt->bindValue(':reference', $reference !== '' ? $reference : null, $reference !== '' ? PDO::PARAM_STR : PDO::PARAM_NULL);
+                $stmt->bindValue(':user_id', Auth::id(), PDO::PARAM_INT);
+                $stmt->execute();
+                $paymentId = (int) $pdo->lastInsertId();
+
+                $receiptNumber = 'REC-' . date('Ymd') . '-' . str_pad((string) $paymentId, 4, '0', STR_PAD_LEFT);
+                $stmt = $pdo->prepare("
+                    INSERT INTO receipts (hotel_id, payment_id, number, issued_at, issued_by, total_amount, printed_format)
+                    VALUES (:hid, :payment_id, :num, NOW(), :user_id, :amount, '80mm')
+                ");
+                $stmt->bindValue(':hid', $hotelId, PDO::PARAM_INT);
+                $stmt->bindValue(':payment_id', $paymentId, PDO::PARAM_INT);
+                $stmt->bindValue(':num', $receiptNumber, PDO::PARAM_STR);
+                $stmt->bindValue(':user_id', Auth::id(), PDO::PARAM_INT);
+                $stmt->bindValue(':amount', $amount);
+                $stmt->execute();
+                $receiptId = (int) $pdo->lastInsertId();
+            }
 
             $pdo->commit();
         } catch (\Throwable $e) {
@@ -286,7 +344,14 @@ class StayController extends Controller
             $this->redirect(Env::get('APP_URL') . '/stays');
         }
 
-        Session::flash('success', "Séjour prolongé de {$hours} heure(s).");
+        $label = $unit === 'days'
+            ? $qty . ' jour(s) supplémentaire(s)'
+            : $qty . ' heure(s) supplémentaire(s)';
+        if ($receiptId !== null) {
+            Session::flash('success', "Séjour prolongé ({$label}) — " . number_format($amount, 0, ',', ' ') . ' FCFA encaissés.');
+            $this->redirect(Env::get('APP_URL') . '/receipts/' . $receiptId . '/print');
+        }
+        Session::flash('success', "Séjour prolongé ({$label}) — " . number_format($amount, 0, ',', ' ') . ' FCFA ajoutés au solde, à régler au départ.');
         $this->redirect(Env::get('APP_URL') . '/stays');
     }
 }
