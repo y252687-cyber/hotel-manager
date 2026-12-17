@@ -22,17 +22,16 @@ $isActive = function(string $path) use ($currentPath) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hotel Manager</title>
     <link rel="stylesheet" href="<?= $appUrl ?>/assets/css/app.css">
-    <link rel="stylesheet" href="<?= $appUrl ?>/assets/css/animations.css">
 </head>
 <body class="app-body">
 
     <aside class="sidebar">
         <div class="sidebar-brand">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg class="brand-mark" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/>
             </svg>
             <div>
-                <h1>Hotel<span>Manager</span></h1>
+                <h1>Hotel Manager</h1>
                 <p><?= htmlspecialchars($roleName) ?></p>
             </div>
         </div>
@@ -189,15 +188,12 @@ $isActive = function(string $path) use ($currentPath) {
             if (!container) return;
 
             const toast = document.createElement('div');
-            toast.className = `toast toast-${type}`;
-            
-            let icon = '';
-            if (type === 'success') icon = '✓';
-            if (type === 'error') icon = '✕';
-            if (type === 'warning') icon = '⚠';
-            if (type === 'info') icon = 'ℹ';
+            toast.className = 'toast toast-' + type;
 
-            toast.innerHTML = `<span class="toast-icon">${icon}</span> <span class="toast-message">${message}</span>`;
+            const span = document.createElement('span');
+            span.className = 'toast-message';
+            span.textContent = message;
+            toast.appendChild(span);
             
             container.appendChild(toast);
 

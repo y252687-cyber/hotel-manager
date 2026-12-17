@@ -13,7 +13,7 @@ $methodLabels = ['cash' => 'Espèces', 'transfer' => 'Virement', 'mobile_money' 
 <?php if (!$subscription): ?>
     <div class="alert alert-danger">Aucun abonnement actif pour votre établissement. Contactez immédiatement l'administrateur de la plateforme.</div>
 <?php else: ?>
-    <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom:1.5rem;">
+    <div class="kpi-grid">
         <div class="kpi-card"><div class="kpi-content">
             <span class="kpi-label">Forfait</span>
             <strong class="kpi-value"><?= htmlspecialchars($subscription['plan_name']) ?></strong>
@@ -21,12 +21,12 @@ $methodLabels = ['cash' => 'Espèces', 'transfer' => 'Virement', 'mobile_money' 
         </div></div>
         <div class="kpi-card"><div class="kpi-content">
             <span class="kpi-label">Statut</span>
-            <strong class="kpi-value" style="font-size:1.3rem;"><?= htmlspecialchars($statusLabel) ?></strong>
+            <strong class="kpi-value"><?= htmlspecialchars($statusLabel) ?></strong>
             <small>Facturation <?= $subscription['billing_interval'] === 'yearly' ? 'annuelle' : 'mensuelle' ?></small>
         </div></div>
         <div class="kpi-card"><div class="kpi-content">
             <span class="kpi-label">Échéance</span>
-            <strong class="kpi-value" style="font-size:1.3rem;"><?= $subscription['status'] === 'trial' ? $fmt($subscription['trial_ends_at']) : $fmt($subscription['current_period_end']) ?></strong>
+            <strong class="kpi-value"><?= $subscription['status'] === 'trial' ? $fmt($subscription['trial_ends_at']) : $fmt($subscription['current_period_end']) ?></strong>
             <small>
                 <?php if ($subscription['status'] === 'trial'): ?>Fin de l'essai gratuit
                 <?php elseif ($subscription['status'] === 'past_due' && $subscription['grace_ends_at']): ?>Délai de grâce jusqu'au <?= $fmt($subscription['grace_ends_at']) ?>
@@ -36,7 +36,7 @@ $methodLabels = ['cash' => 'Espèces', 'transfer' => 'Virement', 'mobile_money' 
         </div></div>
     </div>
 
-    <div class="kpi-grid" style="grid-template-columns: repeat(2, 1fr); margin-bottom:1.5rem;">
+    <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
         <div class="kpi-card"><div class="kpi-content">
             <span class="kpi-label">Chambres</span>
             <strong class="kpi-value"><?= (int) $roomUsage ?> <?= $subscription['max_rooms'] !== null ? '/ ' . (int) $subscription['max_rooms'] : '(illimité)' ?></strong>
@@ -47,7 +47,7 @@ $methodLabels = ['cash' => 'Espèces', 'transfer' => 'Virement', 'mobile_money' 
         </div></div>
     </div>
 
-    <div class="alert" style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;">
+    <div class="alert alert-info">
         Pour renouveler ou changer de forfait, contactez l'administrateur de la plateforme et communiquez votre référence de paiement (Mobile Money, virement…). Votre accès sera prolongé dès validation.
     </div>
 

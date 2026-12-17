@@ -1,10 +1,10 @@
 <?php $appUrl = \App\Core\Env::get('APP_URL'); ?>
 <div class="page-header">
     <div>
-        <h1 style="color:#101D35;">Forfaits SaaS</h1>
-        <p style="color:#64748B;">Tarifs et limites appliquées aux hôtels. Laissez une limite vide = illimitée.</p>
+        <h1>Forfaits SaaS</h1>
+        <p>Tarifs et limites appliquées aux hôtels. Laissez une limite vide = illimitée.</p>
     </div>
-    <a href="<?= $appUrl ?>/admin/subscriptions" class="btn btn-secondary">← Abonnements</a>
+    <a href="<?= $appUrl ?>/admin/subscriptions" class="btn btn-secondary">Abonnements</a>
 </div>
 
 <?php if (!empty($success)): ?><script>document.addEventListener('DOMContentLoaded', () => showToast(<?= json_encode($success) ?>, 'success'));</script><?php endif; ?>
@@ -34,4 +34,4 @@
         </tbody>
     </table>
 </div>
-<p style="color:#64748B;font-size:.85rem;">Les changements de tarif s'appliquent aux prochaines activations/renouvellements. Les abonnements en cours conservent leurs dates.</p>
+<p class="text-muted" style="font-size:.85rem; margin-top:.6rem;">Les changements de tarif s'appliquent aux prochaines activations/renouvellements. Les abonnements en cours conservent leurs dates.</p>

@@ -58,7 +58,7 @@ $methodLabels = ['cash' => 'Espèces', 'transfer' => 'Virement', 'mobile_money' 
                 <td data-label="Statut"><span class="room-status-badge badge-cleaning"><?= htmlspecialchars($statusLabels[$row['status'] ?? 'none'] ?? $row['status']) ?></span></td>
                 <td data-label="Période">
                     <?php if ($row['status'] === 'trial'): ?>Essai jusqu'au <?= $fmt($row['trial_ends_at']) ?>
-                    <?php elseif ($row['current_period_end']): ?><?= $fmt($row['current_period_start']) ?> → <?= $fmt($row['current_period_end']) ?>
+                    <?php elseif ($row['current_period_end']): ?>Du <?= $fmt($row['current_period_start']) ?> au <?= $fmt($row['current_period_end']) ?>
                     <?php elseif ($row['status'] === 'active'): ?>Sans échéance (legacy)
                     <?php else: ?>—<?php endif; ?>
                     <?php if ($row['status'] === 'past_due' && $row['grace_ends_at']): ?><br><small>Grâce jusqu'au <?= $fmt($row['grace_ends_at']) ?></small><?php endif; ?>

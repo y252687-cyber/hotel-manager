@@ -42,73 +42,73 @@ $statusLabels = [
     <?php endif; ?>
 
     <!-- KPI CARDS -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 2rem;" class="animate-fade-up delay-1">
-        <div class="panel" style="display: flex; align-items: center; gap: 1rem; padding: 1.2rem; border-left: 4px solid #3b82f6; margin-bottom: 0; box-shadow: 0 2px 10px rgba(0,0,0,0.02);">
-            <div style="background: #eff6ff; color: #3b82f6; width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
+        <div class="panel stat-panel acc-blue">
+            <div class="stat-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"></path></svg>
             </div>
             <div>
-                <div style="font-size: 0.85rem; color: var(--hm-text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;">Total</div>
-                <div style="font-size: 1.75rem; font-weight: 800; color: var(--hm-blue-night); line-height: 1.1;"><?= (int) ($stats['total'] ?? 0) ?></div>
+                <div class="stat-panel-label">Total</div>
+                <div class="stat-panel-value"><?= (int) ($stats['total'] ?? 0) ?></div>
             </div>
         </div>
 
-        <div class="panel" style="display: flex; align-items: center; gap: 1rem; padding: 1.2rem; border-left: 4px solid #10b981; margin-bottom: 0; box-shadow: 0 2px 10px rgba(0,0,0,0.02);">
-            <div style="background: #ecfdf5; color: #10b981; width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+        <div class="panel stat-panel acc-green">
+            <div class="stat-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
             </div>
             <div>
-                <div style="font-size: 0.85rem; color: var(--hm-text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;">Dispo</div>
-                <div style="font-size: 1.75rem; font-weight: 800; color: var(--hm-blue-night); line-height: 1.1;"><?= (int) ($stats['available'] ?? 0) ?></div>
+                <div class="stat-panel-label">Disponibles</div>
+                <div class="stat-panel-value"><?= (int) ($stats['available'] ?? 0) ?></div>
             </div>
         </div>
 
-        <div class="panel" style="display: flex; align-items: center; gap: 1rem; padding: 1.2rem; border-left: 4px solid #ef4444; margin-bottom: 0; box-shadow: 0 2px 10px rgba(0,0,0,0.02);">
-            <div style="background: #fef2f2; color: #ef4444; width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+        <div class="panel stat-panel acc-red">
+            <div class="stat-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
             </div>
             <div>
-                <div style="font-size: 0.85rem; color: var(--hm-text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;">Occupées</div>
-                <div style="font-size: 1.75rem; font-weight: 800; color: var(--hm-blue-night); line-height: 1.1;"><?= (int) ($stats['occupied'] ?? 0) ?></div>
+                <div class="stat-panel-label">Occupées</div>
+                <div class="stat-panel-value"><?= (int) ($stats['occupied'] ?? 0) ?></div>
             </div>
         </div>
 
-        <div class="panel" style="display: flex; align-items: center; gap: 1rem; padding: 1.2rem; border-left: 4px solid #f59e0b; margin-bottom: 0; box-shadow: 0 2px 10px rgba(0,0,0,0.02);">
-            <div style="background: #fffbeb; color: #f59e0b; width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+        <div class="panel stat-panel acc-amber">
+            <div class="stat-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
             </div>
             <div>
-                <div style="font-size: 0.85rem; color: var(--hm-text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;">Nettoyage</div>
-                <div style="font-size: 1.75rem; font-weight: 800; color: var(--hm-blue-night); line-height: 1.1;"><?= (int) ($stats['cleaning'] ?? 0) ?></div>
+                <div class="stat-panel-label">Nettoyage</div>
+                <div class="stat-panel-value"><?= (int) ($stats['cleaning'] ?? 0) ?></div>
             </div>
         </div>
 
-        <div class="panel" style="display: flex; align-items: center; gap: 1rem; padding: 1.2rem; border-left: 4px solid #8b5cf6; margin-bottom: 0; box-shadow: 0 2px 10px rgba(0,0,0,0.02);">
-            <div style="background: #f5f3ff; color: #8b5cf6; width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+        <div class="panel stat-panel acc-slate">
+            <div class="stat-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
             </div>
             <div>
-                <div style="font-size: 0.85rem; color: var(--hm-text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;">Maint.</div>
-                <div style="font-size: 1.75rem; font-weight: 800; color: var(--hm-blue-night); line-height: 1.1;"><?= (int) ($stats['maintenance'] ?? 0) ?></div>
+                <div class="stat-panel-label">Maintenance</div>
+                <div class="stat-panel-value"><?= (int) ($stats['maintenance'] ?? 0) ?></div>
             </div>
         </div>
     </div>
 
-    <div class="room-filters" style="overflow-x: auto; white-space: nowrap; display: flex; gap: 0.5rem; padding-bottom: 0.5rem; margin-bottom: 1rem;">
-        <button class="filter-btn active" data-filter="all" style="flex-shrink: 0;">Toutes</button>
-        <button class="filter-btn" data-filter="available" style="flex-shrink: 0;">Disponibles</button>
-        <button class="filter-btn" data-filter="occupied" style="flex-shrink: 0;">Occupées</button>
-        <button class="filter-btn" data-filter="cleaning" style="flex-shrink: 0;">Nettoyage</button>
-        <button class="filter-btn" data-filter="maintenance" style="flex-shrink: 0;">Maintenance</button>
+    <div class="room-filters">
+        <button class="filter-btn active" data-filter="all">Toutes</button>
+        <button class="filter-btn" data-filter="available">Disponibles</button>
+        <button class="filter-btn" data-filter="occupied">Occupées</button>
+        <button class="filter-btn" data-filter="cleaning">Nettoyage</button>
+        <button class="filter-btn" data-filter="maintenance">Maintenance</button>
     </div>
 
     <?php if (empty($rooms)): ?>
-        <div class="empty-state" style="grid-column: 1 / -1; background: #fff; border: 1px dashed #E2E8F0; text-align: center; padding: 3rem 1rem;">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#CBD5E1" stroke-width="1.5" style="margin-bottom: 1rem;">
+        <div class="empty-state">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom: 1rem;">
                 <path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"></path>
             </svg>
-            <h3 style="color: #102440; margin-bottom: 0.5rem;">Aucune chambre enregistrée</h3>
-            <p style="color: #64748B; margin-bottom: 1.5rem;">Commencez par ajouter votre première chambre.</p>
+            <h3>Aucune chambre enregistrée</h3>
+            <p>Commencez par ajouter votre première chambre.</p>
             <?php if (\App\Core\Permission::can('rooms.create')): ?>
                 <a href="<?= $appUrl ?>/rooms/create" class="btn btn-primary">+ Ajouter une chambre</a>
             <?php endif; ?>
@@ -125,13 +125,13 @@ $statusLabels = [
                     </div>
                     <div class="room-card-body">
                         <small><strong>Catégorie :</strong> <?= htmlspecialchars($rm['category_name']) ?></small>
-                        <div style="display: flex; justify-content: space-between; margin-top: 0.5rem;">
-                            <small style="color: #64748B;">Passage</small>
-                            <small style="font-weight: 700; color: #102440;"><?= number_format((float) $rm['price_per_hour'], 0, ',', ' ') ?> F/h</small>
+                        <div class="price-line">
+                            <small>Passage</small>
+                            <small class="price-value"><?= number_format((float) $rm['price_per_hour'], 0, ',', ' ') ?> F/h</small>
                         </div>
-                        <div style="display: flex; justify-content: space-between;">
-                            <small style="color: #64748B;">Nuitée</small>
-                            <small style="font-weight: 700; color: #102440;"><?= number_format((float) $rm['price_per_night'], 0, ',', ' ') ?> F</small>
+                        <div class="price-line">
+                            <small>Nuitée</small>
+                            <small class="price-value"><?= number_format((float) $rm['price_per_night'], 0, ',', ' ') ?> F</small>
                         </div>
                     </div>
                     

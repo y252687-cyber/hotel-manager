@@ -1,6 +1,6 @@
 <?php $appUrl = \App\Core\Env::get('APP_URL'); ?>
 <div class="page-header">
-    <div><h1 style="color: #101D35;">Modifier l'hôtel</h1></div>
+    <div><h1>Modifier l'hôtel</h1></div>
     <a href="<?= $appUrl ?>/admin/hotels" class="btn btn-secondary">Retour</a>
 </div>
 
@@ -29,7 +29,7 @@
         </div>
         <div class="form-actions">
             <a href="<?= $appUrl ?>/admin/hotels" class="btn btn-secondary">Annuler</a>
-            <button type="submit" class="btn btn-primary" style="background: #2563EB;">Enregistrer les modifications</button>
+            <button type="submit" class="btn btn-primary">Enregistrer les modifications</button>
         </div>
     </form>
 </div>
