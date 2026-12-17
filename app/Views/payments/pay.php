@@ -2,6 +2,7 @@
 /** @var array $stay */
 /** @var string $csrfField */
 /** @var string|null $error */
+/** @var array|null $receipt */
 $appUrl = \App\Core\Env::get('APP_URL');
 
 $total = (float) $stay['agreed_rate'];
@@ -13,7 +14,6 @@ if ($balance <= 0 && $paid < $total) {
     $balance = $total - $paid;
 }
 ?>
-
 <div class="page-header">
     <div>
         <h1>Encaissement</h1>
@@ -23,6 +23,7 @@ if ($balance <= 0 && $paid < $total) {
 </div>
 
 <?php if (!empty($error)): ?><div class="alert alert-danger"><?= htmlspecialchars($error) ?></div><?php endif; ?>
+<?php if (!empty($success)): ?><div class="alert alert-success"><?= htmlspecialchars($success) ?></div><?php endif; ?>
 
 <!-- Résumé du solde -->
 <div class="panel" style="max-width: 600px; margin-bottom: 1.5rem; padding: 1.5rem; background: #f8fafc; border-left: 4px solid var(--hm-primary);">
@@ -35,20 +36,29 @@ if ($balance <= 0 && $paid < $total) {
         <strong style="color: var(--hm-green);"><?= number_format($paid, 0, ',', ' ') ?> FCFA</strong>
     </div>
     <div style="display: flex; justify-content: space-between; border-top: 1px dashed var(--hm-border); padding-top: 0.5rem; margin-top: 0.5rem;">
-        <span style="font-weight: 700;">Reste à payer :</span>
+        <span style="font-weight: 600;">Reste à payer :</span>
         <strong style="color: <?= $balance > 0 ? 'var(--hm-red)' : 'var(--hm-green)' ?>; font-size: 1.1rem;">
             <?= number_format($balance, 0, ',', ' ') ?> FCFA
         </strong>
     </div>
 </div>
 
+<?php if (!empty($receipt)): ?>
+    <div class="panel" style="max-width: 600px; margin-bottom: 1.5rem; padding: 1rem 1.25rem;">
+        <strong>Reçu enregistré</strong>
+        <div class="text-muted" style="margin: 0.25rem 0 0.5rem;">N° <?= htmlspecialchars($receipt['number']) ?></div>
+        <a href="<?= $appUrl ?>/receipts/<?= (int) $receipt['id'] ?>/print" class="btn btn-secondary">Imprimer le reçu</a>
+    </div>
+<?php endif; ?>
+
+<?php if ($balance > 0): ?>
 <div class="form-card" style="max-width: 600px;">
     <form method="POST" action="<?= $appUrl ?>/stays/<?= (int) $stay['id'] ?>/pay">
         <?= $csrfField ?>
-        
+
         <div class="form-group">
             <label>Montant à encaisser maintenant (FCFA) *</label>
-           <input type="number" name="amount" required value="<?= $balance ?>" max="<?= max($balance, 1) ?>" min="1" style="font-size: 1.25rem; font-weight: bold;">
+            <input type="number" name="amount" required value="<?= $balance ?>" max="<?= max($balance, 1) ?>" min="1" style="font-size: 1.25rem; font-weight: bold;">
             <small style="color: var(--hm-text-muted);">Vous pouvez saisir un montant partiel (ex: 10000 sur 25000).</small>
         </div>
 
@@ -69,16 +79,13 @@ if ($balance <= 0 && $paid < $total) {
 
         <div class="form-actions" style="justify-content: space-between; margin-top: 2rem;">
             <a href="<?= $appUrl ?>/stays" class="btn btn-secondary">Annuler</a>
-            <div style="display: flex; gap: 0.5rem;">
-                <button type="submit" name="action" value="archive" class="btn btn-secondary" style="display: flex; align-items: center; gap: 6px;">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8v13H3V8"></path><path d="M1 3h22v5H1z"></path><path d="M10 12h4"></path></svg>
-                    Encaisser sans imprimer
-                </button>
-                <button type="submit" name="action" value="print" class="btn btn-primary" style="display: flex; align-items: center; gap: 6px;">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                    Encaisser & Imprimer
-                </button>
-            </div>
+            <button type="submit" class="btn btn-primary" style="display: flex; align-items: center; gap: 6px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                Encaisser
+            </button>
         </div>
     </form>
 </div>
+<?php else: ?>
+<div class="alert alert-success">Ce séjour est entièrement réglé — aucun montant dû.</div>
+<?php endif; ?>

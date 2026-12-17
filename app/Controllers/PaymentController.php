@@ -35,7 +35,25 @@ class PaymentController extends Controller
             'stay' => $stay,
             'csrfField' => Csrf::field(),
             'error' => Session::flash('error'),
+            'success' => Session::flash('success'),
+            'receipt' => self::lastReceiptForStay((int) $stayId),
         ]);
+    }
+
+    /** Dernier reçu lié au séjour (pour permettre l'impression depuis cette page). */
+    private static function lastReceiptForStay(int $stayId): ?array
+    {
+        $pdo = Database::getInstance();
+        $stmt = $pdo->prepare("
+            SELECT r.id, r.number
+            FROM receipts r
+            JOIN payments p ON p.id = r.payment_id
+            WHERE p.stay_id = :sid
+            ORDER BY r.id DESC
+            LIMIT 1
+        ");
+        $stmt->execute([':sid' => $stayId]);
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
     public function processPay(Request $r, int $stayId): void
@@ -65,7 +83,6 @@ class PaymentController extends Controller
             $this->redirect(Env::get('APP_URL') . '/stays/' . $stayId . '/pay');
         }
         $amount = (float) $r->post('amount', 0);
-        $action = $r->post('action', 'print');
 
         if ($amount <= 0) {
             Session::flash('error', 'Le montant doit être supérieur à 0.');
@@ -158,13 +175,12 @@ class PaymentController extends Controller
 
             $pdo->commit();
 
-            if ($action === 'archive') {
-                $msg = 'Paiement enregistré. Reste à payer : ' . number_format(max(0, $newBalance)) . ' FCFA.';
-                Session::flash('success', $msg);
-                $this->redirect(Env::get('APP_URL') . '/dashboard');
-            } else {
-                $this->redirect(Env::get('APP_URL') . '/receipts/' . $receiptId . '/print');
-            }
+            // Le client reste sur la page d'encaissement du séjour :
+            // les montants (payé / reste à payer) se mettent à jour.
+            // Le reçu, s'il existe, est accessible depuis cette même page.
+            $msg = 'Paiement enregistré. Reste à payer : ' . number_format(max(0, $newBalance)) . ' FCFA.';
+            Session::flash('success', $msg);
+            $this->redirect(Env::get('APP_URL') . '/stays/' . $stayId . '/pay');
 
         } catch (\Exception $e) {
             $pdo->rollBack();
